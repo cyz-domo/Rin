@@ -276,9 +276,21 @@ export class RinClient {
   async uploadFile(filePath: string): Promise<{ url: string }> {
     const fileName = basename(filePath);
     const buffer = readFileSync(filePath);
+    const ext = fileName.split(".").pop()?.toLowerCase() || "";
+    const mimeMap: Record<string, string> = {
+      png: "image/png",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      gif: "image/gif",
+      webp: "image/webp",
+      svg: "image/svg+xml",
+      avif: "image/avif",
+      ico: "image/x-icon",
+    };
+    const mimeType = mimeMap[ext] || "application/octet-stream";
     const form = new FormData();
     form.append("key", fileName);
-    form.append("file", new File([new Uint8Array(buffer)], fileName));
+    form.append("file", new File([new Uint8Array(buffer)], fileName, { type: mimeType }));
 
     return this.request<{ url: string }>("/storage", {
       method: "POST",

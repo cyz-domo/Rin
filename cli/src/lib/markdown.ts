@@ -9,6 +9,56 @@ export interface ParsedMarkdownPost {
   content: string;
 }
 
+/**
+ * Find local image references in Markdown (`![alt](path)`) and replace them
+ * using the provided uploader callback. Remote URLs and data URIs are kept as-is.
+ */
+export async function resolveMarkdownLocalImages(
+  content: string,
+  baseDir: string,
+  uploadFile: (resolvedPath: string) => Promise<string>,
+): Promise<string> {
+  const { existsSync } = await import("node:fs");
+  const { isAbsolute, resolve } = await import("node:path");
+  const imageRegex = /!\[([^\]]*)\]\(([^)\s]+(?:\s+"[^"]*")?)\)/g;
+  const replacements = new Map<string, string>();
+  const matches = [...content.matchAll(imageRegex)];
+
+  for (const match of matches) {
+    const rawTarget = match[2].trim();
+    const spaceIdx = rawTarget.search(/\s+"/);
+    const rawPath = spaceIdx >= 0 ? rawTarget.slice(0, spaceIdx) : rawTarget;
+    if (/^(https?:\/\/|data:|\/\/)/i.test(rawPath)) {
+      continue;
+    }
+    const cleaned = rawPath.replace(/^<|>$/g, "");
+    const resolvedPath = isAbsolute(cleaned) ? cleaned : resolve(baseDir, cleaned);
+    if (!existsSync(resolvedPath)) {
+      continue;
+    }
+    if (!replacements.has(rawPath)) {
+      const remoteUrl = await uploadFile(resolvedPath);
+      replacements.set(rawPath, remoteUrl);
+    }
+  }
+
+  if (replacements.size === 0) {
+    return content;
+  }
+
+  return content.replace(imageRegex, (full, alt: string, rawTarget: string) => {
+    const trimmed = rawTarget.trim();
+    const spaceIdx = trimmed.search(/\s+"/);
+    const rawPath = spaceIdx >= 0 ? trimmed.slice(0, spaceIdx) : trimmed;
+    const titleSuffix = spaceIdx >= 0 ? trimmed.slice(spaceIdx) : "";
+    const uploaded = replacements.get(rawPath);
+    if (!uploaded) {
+      return full;
+    }
+    return `![${alt}](${uploaded}${titleSuffix})`;
+  });
+}
+
 function stripQuotes(value: string): string {
   const trimmed = value.trim();
   if (

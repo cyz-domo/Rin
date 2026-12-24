@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { createClientFromFlags, parseIdArg, parseTagsFlag, printOutput } from "../lib/cli-helpers";
 import { logger } from "../lib/logger";
-import { parseMarkdownWithFrontmatter } from "../lib/markdown";
+import { parseMarkdownWithFrontmatter, resolveMarkdownLocalImages } from "../lib/markdown";
 import type { FetchLike } from "../lib/rin-client";
 
 function printPostHelp() {
@@ -112,9 +113,16 @@ export async function runPostCommand(args: string[], fetchImpl?: FetchLike) {
         ? parseMarkdownWithFrontmatter(readFileSync(values.file as string, "utf8"))
         : undefined;
       const title = (values.title as string | undefined) ?? parsedFile?.title;
-      const content = (values.content as string | undefined) ?? parsedFile?.content;
+      let content = (values.content as string | undefined) ?? parsedFile?.content;
       if (!title || !content) {
         throw new Error("Both title and content are required (via --title/--content or --file frontmatter).");
+      }
+      if (values.file && !values.content) {
+        content = await resolveMarkdownLocalImages(
+          content,
+          dirname(values.file as string),
+          async (imgPath) => (await client.uploadFile(imgPath)).url,
+        );
       }
 
       const tags =
@@ -170,9 +178,18 @@ export async function runPostCommand(args: string[], fetchImpl?: FetchLike) {
           ? Boolean(values.draft)
           : parsedFile?.draft;
 
+      let content = (values.content as string | undefined) ?? parsedFile?.content;
+      if (content && values.file && !values.content) {
+        content = await resolveMarkdownLocalImages(
+          content,
+          dirname(values.file as string),
+          async (imgPath) => (await client.uploadFile(imgPath)).url,
+        );
+      }
+
       const res = await client.updatePost(id, {
         title: (values.title as string | undefined) ?? parsedFile?.title,
-        content: (values.content as string | undefined) ?? parsedFile?.content,
+        content,
         summary: (values.summary as string | undefined) ?? parsedFile?.summary,
         alias: (values.alias as string | undefined) ?? parsedFile?.alias,
         draft,
