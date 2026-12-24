@@ -695,19 +695,19 @@ export class TokenAPI {
   constructor(private http: HttpClient) {}
 
   async list() {
-    return this.http.get<AgentTokenRecord[]>("/tokens");
+    return this.http.get<AgentTokenRecord[]>("/api/tokens");
   }
 
   async create(body: { name: string; scopes: string[]; expiresInDays: number | null }) {
-    return this.http.post<{ token: string; record: AgentTokenRecord }>("/tokens", body);
+    return this.http.post<{ token: string; record: AgentTokenRecord }>("/api/tokens", body);
   }
 
   async revoke(id: number) {
-    return this.http.post<{ success: boolean }>(`/tokens/${id}/revoke`);
+    return this.http.post<{ success: boolean }>(`/api/tokens/${id}/revoke`);
   }
 
   async remove(id: number) {
-    return this.http.delete<{ success: boolean }>(`/tokens/${id}`);
+    return this.http.delete<{ success: boolean }>(`/api/tokens/${id}`);
   }
 }
 

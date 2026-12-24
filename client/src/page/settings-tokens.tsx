@@ -35,9 +35,12 @@ export function AgentTokensSettings() {
       const { data, error } = await client.tokens.list();
       if (error) {
         setErrorMsg(String(error.value));
-      } else if (data) {
+      } else if (Array.isArray(data)) {
         setTokens(data);
         setErrorMsg(null);
+      } else {
+        setTokens([]);
+        setErrorMsg("Token 列表返回格式异常，请刷新页面重试。");
       }
     } finally {
       setLoading(false);
