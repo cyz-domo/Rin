@@ -1,3 +1,5 @@
+import { SearchableSelect } from "@rin/ui";
+
 export type ScopeAccessLevel = "none" | "read" | "write";
 
 interface ScopeResourceDef {
@@ -11,28 +13,28 @@ interface ScopeResourceDef {
 export const TOKEN_RESOURCE_DEFS: ScopeResourceDef[] = [
   {
     key: "content",
-    title: "文章、动态、评论与友链",
-    description: "Read：查看草稿与私密文章；Read & Write：发布、修改、置顶与删除内容",
+    title: "文章与互动内容",
+    description: "Read：草稿与私密文章；Read & write：文章、动态、评论、友链",
     readScope: "content:read",
     writeScope: "content:write",
   },
   {
     key: "media",
-    title: "媒体图床上传",
-    description: "Read & Write：允许通过 CLI 上传图片到图床",
+    title: "媒体图床",
+    description: "Read & write：上传图片到图床",
     writeScope: "media:write",
   },
   {
     key: "config",
     title: "站点配置与缓存",
-    description: "Read：读取站点/服务端配置；Read & Write：修改配置与清理缓存",
+    description: "Read：查看配置；Read & write：修改配置与清缓存",
     readScope: "config:read",
     writeScope: "config:write",
   },
   {
     key: "tokens",
-    title: "Agent Token 管理",
-    description: "Read：查看已有 Token；Read & Write：签发、修改与吊销 Token",
+    title: "Agent Token",
+    description: "Read：查看列表；Read & write：签发、修改与吊销",
     readScope: "tokens:read",
     writeScope: "tokens:manage",
   },
@@ -76,35 +78,28 @@ export function TokenScopeEditor({
   onChange: (nextScopes: string[]) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="divide-y divide-black/5 rounded-xl border border-black/5 dark:divide-white/10 dark:border-white/10">
       {TOKEN_RESOURCE_DEFS.map((def) => {
         const level = getResourceLevel(scopes, def);
+        const options = [
+          { value: "none", label: "No access" },
+          ...(def.readScope ? [{ value: "read", label: "Read-only" }] : []),
+          { value: "write", label: "Read & write" },
+        ];
         return (
-          <div
-            key={def.key}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 px-3 py-2 dark:border-white/10"
-          >
-            <div className="flex flex-col">
-              <span className="text-xs font-medium t-primary">{def.title}</span>
-              <span className="text-[11px] t-secondary">{def.description}</span>
+          <div key={def.key} className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium t-primary">{def.title}</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">{def.description}</p>
             </div>
-            <select
-              value={level}
-              onChange={(e) => onChange(setResourceLevel(scopes, def, e.target.value as ScopeAccessLevel))}
-              className="rounded-lg border border-black/15 bg-transparent px-2.5 py-1 text-xs t-primary dark:border-white/15"
-            >
-              <option value="none" className="text-black">
-                无权限 (No access)
-              </option>
-              {def.readScope && (
-                <option value="read" className="text-black">
-                  只读 (Read-only)
-                </option>
-              )}
-              <option value="write" className="text-black">
-                读写 (Read & write)
-              </option>
-            </select>
+            <div className="w-36 shrink-0">
+              <SearchableSelect
+                value={level}
+                onChange={(val) => onChange(setResourceLevel(scopes, def, val as ScopeAccessLevel))}
+                options={options}
+                searchable={false}
+              />
+            </div>
           </div>
         );
       })}

@@ -1,4 +1,12 @@
-import { SettingsBadge, SettingsCard, SettingsCardBody, SettingsCardHeader } from "@rin/ui";
+import {
+  SearchableSelect,
+  SettingsBadge,
+  SettingsCard,
+  SettingsCardBody,
+  SettingsCardHeader,
+  SettingsCardRow,
+  SettingsSectionTitle,
+} from "@rin/ui";
 import { useCallback, useEffect, useState } from "react";
 import type { AgentTokenRecord } from "../api/client";
 import { client } from "../app/runtime";
@@ -7,16 +15,30 @@ import { DEFAULT_READ_SCOPES, TokenScopeEditor } from "../components/token-scope
 
 const EXPIRY_OPTIONS = [
   { value: "7", label: "7 天" },
-  { value: "30", label: "30 天（推荐）" },
+  { value: "30", label: "30 天" },
   { value: "90", label: "90 天" },
   { value: "365", label: "365 天" },
   { value: "never", label: "永不过期" },
 ];
 
+function formatDateTime(value: string | null): string {
+  if (!value) return "永不过期";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function AgentTokensSettings() {
   const [tokens, setTokens] = useState<AgentTokenRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("Rin CLI");
   const [expiry, setExpiry] = useState("30");
   const [scopes, setScopes] = useState<string[]>(DEFAULT_READ_SCOPES);
@@ -37,7 +59,7 @@ export function AgentTokensSettings() {
         setErrorMsg(null);
       } else {
         setTokens([]);
-        setErrorMsg("Token 列表返回格式异常，请刷新页面重试。");
+        setErrorMsg("Token 列表返回格式异常，请刷新重试。");
       }
     } finally {
       setLoading(false);
@@ -65,6 +87,7 @@ export function AgentTokensSettings() {
       }
       if (data) {
         setCreatedToken(data.token);
+        setShowCreate(false);
         await loadTokens();
       }
     } finally {
@@ -104,49 +127,64 @@ export function AgentTokensSettings() {
   }
 
   return (
-    <SettingsCard>
-      <SettingsCardBody>
-        <SettingsCardHeader
-          title="CLI / Agent Token 管理"
-          description="参考 GitHub Fine-grained PAT 设计：默认仅授予只读权限，可按模块随时调整为 Read / Read & Write 并手动吊销。"
+    <div className="w-full">
+      <SettingsSectionTitle title="CLI / Agent Token" />
+      <SettingsCard>
+        <SettingsCardRow
+          header={
+            <SettingsCardHeader
+              title="个人访问令牌"
+              description="为本地 CLI 或 AI 助手签发可按模块控制读写与随时吊销的令牌"
+            />
+          }
+          action={
+            <Button
+              secondary={showCreate}
+              title={showCreate ? "收起" : "新建 Token"}
+              onClick={() => setShowCreate((v) => !v)}
+            />
+          }
         />
 
-        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-black/10 p-4 dark:border-white/10">
-          <div className="flex flex-wrap gap-3">
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Token 名称（如 Rin CLI）"
-              className="min-w-[200px] flex-1 rounded-lg border border-black/15 bg-transparent px-3 py-1.5 text-sm t-primary dark:border-white/15"
-            />
-            <select
-              value={expiry}
-              onChange={(e) => setExpiry(e.target.value)}
-              className="rounded-lg border border-black/15 bg-transparent px-3 py-1.5 text-sm t-primary dark:border-white/15"
-            >
-              {EXPIRY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value} className="text-black">
-                  有效期：{opt.label}
-                </option>
-              ))}
-            </select>
-            <Button
-              title={creating ? "签发中..." : "生成 Token"}
-              onClick={handleCreate}
-              disabled={creating || scopes.length === 0}
-            />
-          </div>
+        {showCreate && (
+          <SettingsCardBody>
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="名称（如 Rin CLI）"
+                  className="min-w-[200px] flex-1 rounded-xl border border-black/10 bg-transparent px-3 py-2 text-sm t-primary focus:outline-none dark:border-white/10"
+                />
+                <div className="w-36 shrink-0">
+                  <SearchableSelect
+                    value={expiry}
+                    onChange={setExpiry}
+                    options={EXPIRY_OPTIONS}
+                    searchable={false}
+                  />
+                </div>
+                <Button
+                  title={creating ? "签发中..." : "生成"}
+                  onClick={handleCreate}
+                  disabled={creating || scopes.length === 0}
+                />
+              </div>
 
-          <TokenScopeEditor scopes={scopes} onChange={setScopes} />
+              <TokenScopeEditor scopes={scopes} onChange={setScopes} />
+            </div>
+          </SettingsCardBody>
+        )}
 
-          {createdToken && (
-            <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs">
-              <p className="font-semibold text-emerald-700 dark:text-emerald-300">
-                新 Token 已生成（仅展示一次，请立即复制或用于 RIN_TOKEN）：
+        {createdToken && (
+          <SettingsCardBody>
+            <div className="flex flex-col gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
+              <p className="font-medium text-emerald-700 dark:text-emerald-300">
+                新 Token（仅展示一次）
               </p>
-              <div className="mt-1.5 flex items-center gap-2">
-                <code className="flex-1 overflow-x-auto rounded bg-black/10 px-2 py-1 font-mono dark:bg-white/10">
+              <div className="flex items-center gap-2">
+                <code className="flex-1 overflow-x-auto rounded-lg bg-black/5 px-2.5 py-1.5 font-mono text-xs dark:bg-white/10">
                   {createdToken}
                 </code>
                 <Button
@@ -156,74 +194,79 @@ export function AgentTokensSettings() {
                 />
               </div>
             </div>
-          )}
+          </SettingsCardBody>
+        )}
 
-          {errorMsg && <p className="text-xs text-red-500">{errorMsg}</p>}
-        </div>
+        {errorMsg && (
+          <SettingsCardBody>
+            <p className="text-xs text-red-500">{errorMsg}</p>
+          </SettingsCardBody>
+        )}
 
-        <div className="mt-4 flex flex-col gap-2">
+        <SettingsCardBody>
           {loading ? (
-            <p className="text-sm t-secondary">加载 Token 列表中...</p>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">加载中...</p>
           ) : tokens.length === 0 ? (
-            <p className="text-sm t-secondary">暂无已签发的 CLI / Agent Token。</p>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">暂无 Token</p>
           ) : (
-            tokens.map((item) => {
-              const isRevoked = Boolean(item.revokedAt);
-              const isExpired = Boolean(item.expiresAt && new Date(item.expiresAt) <= new Date());
-              return (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-black/10 px-3 py-2.5 text-sm dark:border-white/10"
-                >
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium t-primary">{item.name}</span>
-                      <code className="rounded bg-black/5 px-1.5 py-0.5 text-xs t-secondary dark:bg-white/10">
-                        {item.prefix}...
-                      </code>
-                      {isRevoked ? (
-                        <SettingsBadge tone="warning">已吊销</SettingsBadge>
-                      ) : isExpired ? (
-                        <SettingsBadge tone="warning">已过期</SettingsBadge>
-                      ) : (
-                        <SettingsBadge tone="success">有效</SettingsBadge>
-                      )}
-                    </div>
-                    <div className="text-xs t-secondary">
-                      权限：{item.scopes.join(", ")} · 过期时间：
-                      {item.expiresAt ? new Date(item.expiresAt).toLocaleString() : "永不过期"}
-                      {item.lastUsedAt ? ` · 最近使用：${new Date(item.lastUsedAt).toLocaleString()}` : ""}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {!isRevoked && (
-                      <Button
-                        secondary
-                        title={editingId === item.id ? "取消" : "编辑权限"}
-                        onClick={() => (editingId === item.id ? setEditingId(null) : startEditScopes(item))}
-                      />
-                    )}
-                    {!isRevoked && <Button secondary title="吊销" onClick={() => handleRevoke(item.id)} />}
-                    <Button secondary title="删除" onClick={() => handleDelete(item.id)} />
-                  </div>
-                  {editingId === item.id && (
-                    <div className="mt-2 flex w-full flex-col gap-2 border-t border-black/10 pt-2 text-xs dark:border-white/10">
-                      <TokenScopeEditor scopes={editingScopes} onChange={setEditingScopes} />
-                      <div className="flex justify-end">
-                        <Button
-                          title={savingEdit ? "保存中..." : "保存权限"}
-                          onClick={() => saveEditScopes(item.id)}
-                          disabled={savingEdit || editingScopes.length === 0}
-                        />
+            <div className="divide-y divide-black/5 rounded-xl border border-black/5 dark:divide-white/10 dark:border-white/10">
+              {tokens.map((item) => {
+                const isRevoked = Boolean(item.revokedAt);
+                const isExpired = Boolean(item.expiresAt && new Date(item.expiresAt) <= new Date());
+                return (
+                  <div key={item.id} className="flex flex-col gap-2.5 px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium t-primary">{item.name}</span>
+                          <code className="rounded bg-black/5 px-1.5 py-0.5 font-mono text-xs text-neutral-500 dark:bg-white/10 dark:text-neutral-400">
+                            {item.prefix}
+                          </code>
+                          {isRevoked ? (
+                            <SettingsBadge tone="warning">已吊销</SettingsBadge>
+                          ) : isExpired ? (
+                            <SettingsBadge tone="warning">已过期</SettingsBadge>
+                          ) : (
+                            <SettingsBadge tone="success">有效</SettingsBadge>
+                          )}
+                        </div>
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                          {formatDateTime(item.expiresAt)}
+                          {item.lastUsedAt ? ` · ${formatDateTime(item.lastUsedAt)}` : ""}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {!isRevoked && (
+                          <Button
+                            secondary
+                            title={editingId === item.id ? "取消" : "权限"}
+                            onClick={() => (editingId === item.id ? setEditingId(null) : startEditScopes(item))}
+                          />
+                        )}
+                        {!isRevoked && <Button secondary title="吊销" onClick={() => handleRevoke(item.id)} />}
+                        <Button secondary title="删除" onClick={() => handleDelete(item.id)} />
                       </div>
                     </div>
-                  )}
-                </div>
-              );
-            })
+
+                    {editingId === item.id && (
+                      <div className="flex flex-col gap-2 pt-1">
+                        <TokenScopeEditor scopes={editingScopes} onChange={setEditingScopes} />
+                        <div className="flex justify-end">
+                          <Button
+                            title={savingEdit ? "保存中..." : "保存"}
+                            onClick={() => saveEditScopes(item.id)}
+                            disabled={savingEdit || editingScopes.length === 0}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           )}
-        </div>
-      </SettingsCardBody>
-    </SettingsCard>
+        </SettingsCardBody>
+      </SettingsCard>
+    </div>
   );
 }
