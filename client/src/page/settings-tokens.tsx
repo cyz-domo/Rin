@@ -157,12 +157,13 @@ export function AgentTokensSettings() {
                   placeholder="名称（如 Rin CLI）"
                   className="min-w-[200px] flex-1 rounded-xl border border-black/10 bg-transparent px-3 py-2 text-sm t-primary focus:outline-none dark:border-white/10"
                 />
-                <div className="w-36 shrink-0">
+                <div className="w-full shrink-0 sm:w-[9.5rem]">
                   <SearchableSelect
                     value={expiry}
                     onChange={setExpiry}
                     options={EXPIRY_OPTIONS}
                     searchable={false}
+                    className="sm:!min-w-[9.5rem]"
                   />
                 </div>
                 <Button

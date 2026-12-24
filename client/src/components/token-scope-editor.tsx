@@ -87,17 +87,18 @@ export function TokenScopeEditor({
           { value: "write", label: "Read & write" },
         ];
         return (
-          <div key={def.key} className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+          <div key={def.key} className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium t-primary">{def.title}</p>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">{def.description}</p>
             </div>
-            <div className="w-36 shrink-0">
+            <div className="w-full shrink-0 sm:w-[10.5rem]">
               <SearchableSelect
                 value={level}
                 onChange={(val) => onChange(setResourceLevel(scopes, def, val as ScopeAccessLevel))}
                 options={options}
                 searchable={false}
+                className="sm:!min-w-[10.5rem]"
               />
             </div>
           </div>
