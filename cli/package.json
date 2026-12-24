@@ -4,11 +4,13 @@
   "description": "Rin CLI - Unified command line interface for Rin blog platform",
   "type": "module",
   "bin": {
-    "rin": "./bin/rin.ts"
+    "rin": "./bin/rin.ts",
+    "rin-blog": "./bin/rin-blog.ts"
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:bin": "bun build --compile ./bin/rin-blog.ts --outfile ../dist/cli/rin"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.930.0",

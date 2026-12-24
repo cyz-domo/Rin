@@ -1,0 +1,74 @@
+name: Release Rin Blog CLI
+
+on:
+  push:
+    tags:
+      - "cli-v*"
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. cli-v1.0.0)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-cli:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: bun-linux-x64
+            asset: rin-linux-x64
+          - os: ubuntu-latest
+            target: bun-linux-arm64
+            asset: rin-linux-arm64
+          - os: macos-latest
+            target: bun-darwin-arm64
+            asset: rin-darwin-arm64
+          - os: macos-latest
+            target: bun-darwin-x64
+            asset: rin-darwin-x64
+          - os: windows-latest
+            target: bun-windows-x64
+            asset: rin-windows-x64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Compile standalone binary
+        run: |
+          mkdir -p dist-cli
+          bun build --compile --target=${{ matrix.target }} cli/bin/rin-blog.ts --outfile dist-cli/${{ matrix.asset }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist-cli/${{ matrix.asset }}
+
+  release:
+    needs: build-cli
+    if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: artifacts/*
