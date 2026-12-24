@@ -19,22 +19,17 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: ubuntu-latest
-            target: bun-linux-x64
+          - target: bun-linux-x64
             asset: rin-linux-x64
-          - os: ubuntu-latest
-            target: bun-linux-arm64
+          - target: bun-linux-arm64
             asset: rin-linux-arm64
-          - os: macos-latest
-            target: bun-darwin-arm64
+          - target: bun-darwin-arm64
             asset: rin-darwin-arm64
-          - os: macos-latest
-            target: bun-darwin-x64
+          - target: bun-darwin-x64
             asset: rin-darwin-x64
-          - os: windows-latest
-            target: bun-windows-x64
+          - target: bun-windows-x64
             asset: rin-windows-x64.exe
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
