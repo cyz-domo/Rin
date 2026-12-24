@@ -706,6 +706,10 @@ export class TokenAPI {
     return this.http.post<{ success: boolean }>(`/api/tokens/${id}/revoke`);
   }
 
+  async update(id: number, body: { name?: string; scopes?: string[] }) {
+    return this.http.patch<AgentTokenRecord>(`/api/tokens/${id}`, body);
+  }
+
   async remove(id: number) {
     return this.http.delete<{ success: boolean }>(`/api/tokens/${id}`);
   }

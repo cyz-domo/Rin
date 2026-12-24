@@ -9,7 +9,11 @@ import { clearCliConfig, loadCliConfig, normalizeApiUrl, resolveAuthConfig, save
 
 function openInBrowser(url: string) {
   if (process.platform === "win32") {
-    spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore" }).unref();
+    const escaped = url.replace(/'/g, "''");
+    spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `Start-Process '${escaped}'`], {
+      detached: true,
+      stdio: "ignore",
+    }).unref();
   } else if (process.platform === "darwin") {
     spawn("open", [url], { detached: true, stdio: "ignore" }).unref();
   } else {

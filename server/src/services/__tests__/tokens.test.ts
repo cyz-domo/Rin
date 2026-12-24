@@ -147,6 +147,41 @@ describe("TokenService & Agent Token Scopes", () => {
     );
     expect(tokenListWithPat.status).toBe(403);
 
+    // 4.5. Admin can update token scopes online (e.g. downgrade to read-only)
+    const patchRes = await app.fetch(
+      new Request(`http://localhost/tokens/${created.record.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer mock_token_1",
+        },
+        body: JSON.stringify({ scopes: ["content:read"] }),
+      }),
+      env,
+    );
+    expect(patchRes.status).toBe(200);
+    const patched = (await patchRes.json()) as any;
+    expect(patched.scopes).toEqual(["content:read"]);
+
+    const writeAfterDowngrade = await app.fetch(
+      new Request("http://localhost/feed", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${created.token}`,
+        },
+        body: JSON.stringify({
+          title: "Should Fail ReadOnly",
+          content: "No write scope",
+          draft: false,
+          listed: true,
+          tags: [],
+        }),
+      }),
+      env,
+    );
+    expect(writeAfterDowngrade.status).toBe(403);
+
     // 5. Revoking the token immediately blocks it
     const revokeRes = await app.fetch(
       new Request(`http://localhost/tokens/${created.record.id}/revoke`, {

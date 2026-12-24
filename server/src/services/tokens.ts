@@ -134,6 +134,55 @@ export function TokenService(): Hono<{ Bindings: Env; Variables: Variables }> {
         });
     });
 
+    app.patch("/:id", async (c: AppContext) => {
+        const db = c.get("db");
+        const uid = c.get("uid")!;
+        const id = Number(c.req.param("id"));
+        if (!Number.isInteger(id) || id <= 0) {
+            throw new BadRequestError("Invalid token id");
+        }
+
+        const existing = await db.query.apiTokens.findFirst({
+            where: and(eq(apiTokens.id, id), eq(apiTokens.uid, uid)),
+        });
+        if (!existing) {
+            throw new NotFoundError("Token not found");
+        }
+
+        const body = (await c.req.json().catch(() => ({}))) as {
+            name?: string;
+            scopes?: string[];
+        };
+
+        const updates: Partial<typeof apiTokens.$inferInsert> = {};
+        if (body.name !== undefined) {
+            const trimmed = typeof body.name === "string" ? body.name.trim() : "";
+            if (!trimmed || trimmed.length > 64) {
+                throw new BadRequestError("Token name must be 1-64 characters");
+            }
+            updates.name = trimmed;
+        }
+        if (body.scopes !== undefined) {
+            if (!Array.isArray(body.scopes) || body.scopes.length === 0) {
+                throw new BadRequestError("At least one scope is required");
+            }
+            for (const scope of body.scopes) {
+                if (typeof scope !== "string" || !ALLOWED_TOKEN_SCOPES.has(scope)) {
+                    throw new BadRequestError(`Invalid scope: ${String(scope)}`);
+                }
+            }
+            updates.scopes = JSON.stringify([...new Set(body.scopes)]);
+        }
+
+        const updated = await db
+            .update(apiTokens)
+            .set(updates)
+            .where(and(eq(apiTokens.id, id), eq(apiTokens.uid, uid)))
+            .returning();
+
+        return c.json(sanitizeTokenRecord(updated[0] ?? existing));
+    });
+
     app.post("/:id/revoke", async (c: AppContext) => {
         const db = c.get("db");
         const uid = c.get("uid")!;

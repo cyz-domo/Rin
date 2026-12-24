@@ -28,6 +28,9 @@ export function AgentTokensSettings() {
   const [scopes, setScopes] = useState<string[]>(["content:read", "content:write", "media:write"]);
   const [createdToken, setCreatedToken] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingScopes, setEditingScopes] = useState<string[]>([]);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const loadTokens = useCallback(async () => {
     setLoading(true);
@@ -87,6 +90,31 @@ export function AgentTokensSettings() {
   async function handleDelete(id: number) {
     await client.tokens.remove(id);
     await loadTokens();
+  }
+
+  function startEditScopes(item: AgentTokenRecord) {
+    setEditingId(item.id);
+    setEditingScopes(item.scopes);
+  }
+
+  function toggleEditScope(scope: string) {
+    setEditingScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]));
+  }
+
+  async function saveEditScopes(id: number) {
+    if (editingScopes.length === 0) return;
+    setSavingEdit(true);
+    try {
+      const { error } = await client.tokens.update(id, { scopes: editingScopes });
+      if (error) {
+        setErrorMsg(String(error.value));
+        return;
+      }
+      setEditingId(null);
+      await loadTokens();
+    } finally {
+      setSavingEdit(false);
+    }
   }
 
   return (
@@ -189,9 +217,37 @@ export function AgentTokensSettings() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
+                    {!isRevoked && (
+                      <Button
+                        secondary
+                        title={editingId === item.id ? "取消" : "编辑权限"}
+                        onClick={() => (editingId === item.id ? setEditingId(null) : startEditScopes(item))}
+                      />
+                    )}
                     {!isRevoked && <Button secondary title="吊销" onClick={() => handleRevoke(item.id)} />}
                     <Button secondary title="删除" onClick={() => handleDelete(item.id)} />
                   </div>
+                  {editingId === item.id && (
+                    <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2 text-xs dark:border-white/10">
+                      <div className="flex flex-wrap gap-3 t-secondary">
+                        {SCOPE_OPTIONS.map((opt) => (
+                          <label key={opt.value} className="flex cursor-pointer items-center gap-1.5">
+                            <input
+                              type="checkbox"
+                              checked={editingScopes.includes(opt.value)}
+                              onChange={() => toggleEditScope(opt.value)}
+                            />
+                            <span>{opt.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <Button
+                        title={savingEdit ? "保存中..." : "保存权限"}
+                        onClick={() => saveEditScopes(item.id)}
+                        disabled={savingEdit || editingScopes.length === 0}
+                      />
+                    </div>
+                  )}
                 </div>
               );
             })
