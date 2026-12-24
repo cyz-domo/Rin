@@ -12,7 +12,22 @@ export function getConfigPath(): string {
   if (process.env.RIN_CONFIG_PATH) {
     return process.env.RIN_CONFIG_PATH;
   }
+  if (process.platform === "win32") {
+    const appData = process.env.APPDATA || process.env.LOCALAPPDATA;
+    if (appData) {
+      return join(appData, "rin", "config.json");
+    }
+  }
   return join(homedir(), ".rin", "config.json");
+}
+
+function getReadableConfigPaths(): string[] {
+  const primary = getConfigPath();
+  if (process.env.RIN_CONFIG_PATH) {
+    return [primary];
+  }
+  const legacy = join(homedir(), ".rin", "config.json");
+  return primary === legacy ? [primary] : [primary, legacy];
 }
 
 export function normalizeApiUrl(rawUrl: string, rawMode = false): string {
@@ -28,16 +43,18 @@ export function normalizeApiUrl(rawUrl: string, rawMode = false): string {
 }
 
 export function loadCliConfig(): RinCliConfig {
-  const configPath = getConfigPath();
-  if (!existsSync(configPath)) {
-    return {};
+  for (const configPath of getReadableConfigPaths()) {
+    if (!existsSync(configPath)) {
+      continue;
+    }
+    try {
+      const raw = readFileSync(configPath, "utf8");
+      return JSON.parse(raw) as RinCliConfig;
+    } catch {
+      continue;
+    }
   }
-  try {
-    const raw = readFileSync(configPath, "utf8");
-    return JSON.parse(raw) as RinCliConfig;
-  } catch {
-    return {};
-  }
+  return {};
 }
 
 export function saveCliConfig(config: RinCliConfig): void {
@@ -53,9 +70,10 @@ export function saveCliConfig(config: RinCliConfig): void {
 }
 
 export function clearCliConfig(): void {
-  const configPath = getConfigPath();
-  if (existsSync(configPath)) {
-    unlinkSync(configPath);
+  for (const configPath of getReadableConfigPaths()) {
+    if (existsSync(configPath)) {
+      unlinkSync(configPath);
+    }
   }
 }
 
