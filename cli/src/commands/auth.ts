@@ -249,19 +249,32 @@ export async function runWhoamiCommand(args: string[], fetchImpl?: FetchLike) {
     fetchImpl,
   });
   const status = await client.authStatus();
+  let tokenValid: boolean | null = null;
+  let activeUser: { id: number; username: string; permission: boolean } | null = null;
+  if (resolved.token) {
+    try {
+      activeUser = await client.profile();
+      tokenValid = true;
+    } catch {
+      tokenValid = false;
+    }
+  }
 
   printOutput(
     {
       url: resolved.url,
-      username: resolved.username ?? null,
+      username: activeUser?.username ?? resolved.username ?? null,
       hasToken: Boolean(resolved.token),
+      tokenValid,
       serverAuthStatus: status,
     },
     Boolean(values.json),
     (data) => {
       console.log(`URL: ${data.url}`);
       console.log(`Username: ${data.username ?? "(not set)"}`);
-      console.log(`Token: ${data.hasToken ? "configured" : "missing"}`);
+      console.log(
+        `Token: ${!data.hasToken ? "missing" : data.tokenValid ? "valid (active)" : "INVALID / REVOKED"}`,
+      );
       console.log(`Server auth: github=${status.github}, password=${status.password}`);
     },
   );

@@ -140,6 +140,10 @@ export class RinClient {
     return this.request("/auth/status");
   }
 
+  async profile(): Promise<{ id: number; username: string; permission: boolean }> {
+    return this.request("/user/profile");
+  }
+
   // Posts (Feeds)
   async listPosts(params?: { page?: number; limit?: number; type?: "normal" | "draft" | "unlisted" }) {
     const query = new URLSearchParams();
