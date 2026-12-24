@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 export interface RinCliConfig {
@@ -21,13 +21,26 @@ export function getConfigPath(): string {
   return join(homedir(), ".rin", "config.json");
 }
 
+function getPortableConfigPath(): string {
+  return join(dirname(process.execPath), ".rin-config.json");
+}
+
+function getTempConfigPath(): string {
+  return join(tmpdir(), "rin-cli-config.json");
+}
+
 function getReadableConfigPaths(): string[] {
   const primary = getConfigPath();
   if (process.env.RIN_CONFIG_PATH) {
     return [primary];
   }
-  const legacy = join(homedir(), ".rin", "config.json");
-  return primary === legacy ? [primary] : [primary, legacy];
+  const candidates = [
+    primary,
+    join(homedir(), ".rin", "config.json"),
+    getPortableConfigPath(),
+    getTempConfigPath(),
+  ];
+  return [...new Set(candidates)];
 }
 
 export function normalizeApiUrl(rawUrl: string, rawMode = false): string {
@@ -57,16 +70,39 @@ export function loadCliConfig(): RinCliConfig {
   return {};
 }
 
-export function saveCliConfig(config: RinCliConfig): void {
-  const configPath = getConfigPath();
+function writeConfigFile(configPath: string, config: RinCliConfig): void {
   const dir = dirname(configPath);
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
   }
   writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n", {
     encoding: "utf8",
-    mode: 0o600,
+    ...(process.platform === "win32" ? {} : { mode: 0o600 }),
   });
+}
+
+export function saveCliConfig(config: RinCliConfig): string {
+  const primary = getConfigPath();
+  if (process.env.RIN_CONFIG_PATH) {
+    writeConfigFile(primary, config);
+    return primary;
+  }
+
+  const candidates = [primary, getPortableConfigPath(), getTempConfigPath()];
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    try {
+      writeConfigFile(candidate, config);
+      return candidate;
+    } catch (error: any) {
+      lastError = error;
+      if (error?.code === "EPERM" || error?.code === "EACCES") {
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
 }
 
 export function clearCliConfig(): void {
