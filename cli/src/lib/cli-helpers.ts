@@ -52,3 +52,30 @@ export function parseTagsFlag(raw: string | undefined): string[] {
     .map((t) => t.trim())
     .filter(Boolean);
 }
+
+export async function requireConfirmation(actionDescription: string, yes?: boolean): Promise<void> {
+  if (yes) {
+    return;
+  }
+  if (!process.stdin.isTTY) {
+    throw new Error(`Refusing "${actionDescription}" in non-interactive mode without --yes.`);
+  }
+  process.stdout.write(`Confirm ${actionDescription}? [y/N] `);
+  const answer = await new Promise<string>((resolve) => {
+    let buf = "";
+    const onData = (chunk: Buffer) => {
+      const text = chunk.toString("utf8");
+      buf += text;
+      if (text.includes("\n") || text.includes("\r")) {
+        process.stdin.off("data", onData);
+        process.stdin.pause();
+        resolve(buf.trim().toLowerCase());
+      }
+    };
+    process.stdin.resume();
+    process.stdin.on("data", onData);
+  });
+  if (answer !== "y" && answer !== "yes") {
+    throw new Error("Aborted by user.");
+  }
+}

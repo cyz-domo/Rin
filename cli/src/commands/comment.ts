@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { createClientFromFlags, parseIdArg, printOutput } from "../lib/cli-helpers";
+import { createClientFromFlags, parseIdArg, printOutput, requireConfirmation } from "../lib/cli-helpers";
 import { logger } from "../lib/logger";
 import type { FetchLike } from "../lib/rin-client";
 
@@ -28,6 +28,7 @@ export async function runCommentCommand(args: string[], fetchImpl?: FetchLike) {
       "guest-name": { type: "string" },
       "guest-email": { type: "string" },
       "guest-website": { type: "string" },
+      yes: { type: "boolean", short: "y", default: false },
     },
     allowPositionals: true,
     strict: false,
@@ -75,6 +76,7 @@ export async function runCommentCommand(args: string[], fetchImpl?: FetchLike) {
 
     case "delete": {
       const id = parseIdArg(positionals[0], "comment id");
+      await requireConfirmation(`delete comment ${id}`, Boolean(values.yes));
       const res = await client.deleteComment(id);
       printOutput({ success: true, id, message: res }, asJson, () => {
         logger.success(`Comment ${id} deleted.`);

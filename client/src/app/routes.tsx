@@ -11,6 +11,7 @@ import { Tips, TipsPage } from "../components/tips";
 import useTableOfContents from "../hooks/useTableOfContents";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { CallbackPage } from "../page/callback";
+import { CliAuthPage } from "../page/cli-auth";
 import { CompatTasksPage } from "../page/compat-tasks";
 import { ErrorPage } from "../page/error";
 import { FeedPage, TOCHeader } from "../page/feed";
@@ -91,6 +92,10 @@ export function AppRoutes() {
 
       <AppRoute path="/callback">
         <CallbackPage />
+      </AppRoute>
+
+      <AppRoute path="/cli-auth">
+        <CliAuthPage />
       </AppRoute>
 
       <AppRoute path="/login">

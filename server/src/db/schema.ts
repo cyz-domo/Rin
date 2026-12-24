@@ -140,6 +140,21 @@ export const cache = sqliteTable("cache", {
     typeKeyIdx: index("cache_type_key_idx").on(table.type, table.key),
 }));
 
+export const apiTokens = sqliteTable("api_tokens", {
+    id: integer("id").primaryKey(),
+    uid: integer("uid").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    prefix: text("prefix").notNull(),
+    scopes: text("scopes").default('["content:read","content:write","media:write"]').notNull(),
+    expiresAt: integer("expires_at", { mode: 'timestamp' }),
+    lastUsedAt: integer("last_used_at", { mode: 'timestamp' }),
+    revokedAt: integer("revoked_at", { mode: 'timestamp' }),
+    createdAt: created_at,
+}, (table) => ({
+    uidIdx: index("api_tokens_uid_idx").on(table.uid),
+}));
+
 export const feedsRelations = relations(feeds, ({ many, one }) => ({
     hashtags: many(feedHashtags),
     user: one(users, {

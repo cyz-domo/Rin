@@ -1,6 +1,6 @@
 import { cors } from "hono/cors";
 import { timing } from "hono/timing";
-import { authMiddleware, initContainerMiddleware } from "./hono-middleware";
+import { authMiddleware, initContainerMiddleware, tokenScopeMiddleware } from "./hono-middleware";
 import type { RinApp } from "./app-types";
 
 export function registerMiddlewares(app: RinApp) {
@@ -18,4 +18,5 @@ export function registerMiddlewares(app: RinApp) {
   app.use("*", timing({ totalDescription: "" }));
   app.use("*", initContainerMiddleware);
   app.use("*", authMiddleware);
+  app.use("*", tokenScopeMiddleware);
 }

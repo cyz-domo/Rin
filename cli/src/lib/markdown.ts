@@ -9,17 +9,38 @@ export interface ParsedMarkdownPost {
   content: string;
 }
 
+const ALLOWED_IMAGE_EXTENSIONS = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+  ".gif",
+  ".svg",
+  ".avif",
+]);
+
+function isWithinDirectory(targetPath: string, baseDir: string, sep: string): boolean {
+  const normBase = baseDir.endsWith(sep) ? baseDir : baseDir + sep;
+  if (process.platform === "win32") {
+    return targetPath.toLowerCase().startsWith(normBase.toLowerCase());
+  }
+  return targetPath.startsWith(normBase);
+}
+
 /**
  * Find local image references in Markdown (`![alt](path)`) and replace them
- * using the provided uploader callback. Remote URLs and data URIs are kept as-is.
+ * using the provided uploader callback.
+ * Enforces image extensions and restricts paths to `baseDir` unless `allowOutsideImages` is true.
  */
 export async function resolveMarkdownLocalImages(
   content: string,
   baseDir: string,
   uploadFile: (resolvedPath: string) => Promise<string>,
+  options?: { allowOutsideImages?: boolean },
 ): Promise<string> {
   const { existsSync } = await import("node:fs");
-  const { isAbsolute, resolve } = await import("node:path");
+  const { extname, isAbsolute, resolve, sep } = await import("node:path");
+  const resolvedBaseDir = resolve(baseDir);
   const imageRegex = /!\[([^\]]*)\]\(([^)\s]+(?:\s+"[^"]*")?)\)/g;
   const replacements = new Map<string, string>();
   const matches = [...content.matchAll(imageRegex)];
@@ -32,7 +53,16 @@ export async function resolveMarkdownLocalImages(
       continue;
     }
     const cleaned = rawPath.replace(/^<|>$/g, "");
-    const resolvedPath = isAbsolute(cleaned) ? cleaned : resolve(baseDir, cleaned);
+    const resolvedPath = isAbsolute(cleaned) ? resolve(cleaned) : resolve(resolvedBaseDir, cleaned);
+    const ext = extname(resolvedPath).toLowerCase();
+    if (!ALLOWED_IMAGE_EXTENSIONS.has(ext)) {
+      throw new Error(`Blocked non-image local file upload: ${rawPath}`);
+    }
+    if (!options?.allowOutsideImages && !isWithinDirectory(resolvedPath, resolvedBaseDir, sep)) {
+      throw new Error(
+        `Blocked local image outside markdown directory (${rawPath}). Pass --allow-outside-images to override.`,
+      );
+    }
     if (!existsSync(resolvedPath)) {
       continue;
     }

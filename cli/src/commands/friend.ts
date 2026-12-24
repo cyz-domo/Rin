@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { createClientFromFlags, parseIdArg, printOutput } from "../lib/cli-helpers";
+import { createClientFromFlags, parseIdArg, printOutput, requireConfirmation } from "../lib/cli-helpers";
 import { logger } from "../lib/logger";
 import type { FetchLike } from "../lib/rin-client";
 
@@ -31,6 +31,7 @@ export async function runFriendCommand(args: string[], fetchImpl?: FetchLike) {
       site: { type: "string" },
       accepted: { type: "string" },
       sort: { type: "string" },
+      yes: { type: "boolean", short: "y", default: false },
     },
     allowPositionals: true,
     strict: false,
@@ -97,6 +98,7 @@ export async function runFriendCommand(args: string[], fetchImpl?: FetchLike) {
 
     case "delete": {
       const id = parseIdArg(positionals[0], "friend id");
+      await requireConfirmation(`delete friend ${id}`, Boolean(values.yes));
       const res = await client.deleteFriend(id);
       printOutput({ success: true, id, message: res }, asJson, () => {
         logger.success(`Friend ${id} deleted.`);

@@ -1,11 +1,59 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 export interface RinCliConfig {
   url?: string;
   token?: string;
+  encryptedToken?: string;
   username?: string;
+}
+
+function protectTokenWithDpapi(token: string): string | null {
+  if (process.platform !== "win32" || process.env.RIN_DISABLE_DPAPI === "1") {
+    return null;
+  }
+  try {
+    const b64 = Buffer.from(token, "utf8").toString("base64");
+    const script = [
+      "Add-Type -AssemblyName System.Security;",
+      `$bytes = [Convert]::FromBase64String('${b64}');`,
+      "$enc = [System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser);",
+      "[Convert]::ToBase64String($enc)",
+    ].join(" ");
+    const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return out || null;
+  } catch {
+    return null;
+  }
+}
+
+function unprotectTokenWithDpapi(encryptedToken: string): string | undefined {
+  if (process.platform !== "win32") {
+    return undefined;
+  }
+  try {
+    if (!/^[A-Za-z0-9+/=]+$/.test(encryptedToken)) {
+      return undefined;
+    }
+    const script = [
+      "Add-Type -AssemblyName System.Security;",
+      `$enc = [Convert]::FromBase64String('${encryptedToken}');`,
+      "$dec = [System.Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser);",
+      "[System.Text.Encoding]::UTF8.GetString($dec)",
+    ].join(" ");
+    const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return out || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function getConfigPath(): string {
@@ -25,10 +73,6 @@ function getPortableConfigPath(): string {
   return join(dirname(process.execPath), ".rin-config.json");
 }
 
-function getTempConfigPath(): string {
-  return join(tmpdir(), "rin-cli-config.json");
-}
-
 function getReadableConfigPaths(): string[] {
   const primary = getConfigPath();
   if (process.env.RIN_CONFIG_PATH) {
@@ -38,7 +82,6 @@ function getReadableConfigPaths(): string[] {
     primary,
     join(homedir(), ".rin", "config.json"),
     getPortableConfigPath(),
-    getTempConfigPath(),
   ];
   return [...new Set(candidates)];
 }
@@ -62,7 +105,14 @@ export function loadCliConfig(): RinCliConfig {
     }
     try {
       const raw = readFileSync(configPath, "utf8");
-      return JSON.parse(raw) as RinCliConfig;
+      const parsed = JSON.parse(raw) as RinCliConfig;
+      if (!parsed.token && parsed.encryptedToken) {
+        const decrypted = unprotectTokenWithDpapi(parsed.encryptedToken);
+        if (decrypted) {
+          parsed.token = decrypted;
+        }
+      }
+      return parsed;
     } catch {
       continue;
     }
@@ -81,19 +131,35 @@ function writeConfigFile(configPath: string, config: RinCliConfig): void {
   });
 }
 
-export function saveCliConfig(config: RinCliConfig): string {
-  const primary = getConfigPath();
-  if (process.env.RIN_CONFIG_PATH) {
-    writeConfigFile(primary, config);
-    return primary;
+export function saveCliConfig(config: RinCliConfig): { path: string; isPortableFallback: boolean; encrypted: boolean } {
+  const toStore: RinCliConfig = {
+    url: config.url,
+    username: config.username,
+  };
+  let encrypted = false;
+  if (config.token) {
+    const dpapi = protectTokenWithDpapi(config.token);
+    if (dpapi) {
+      toStore.encryptedToken = dpapi;
+      encrypted = true;
+    } else {
+      toStore.token = config.token;
+    }
   }
 
-  const candidates = [primary, getPortableConfigPath(), getTempConfigPath()];
+  const primary = getConfigPath();
+  if (process.env.RIN_CONFIG_PATH) {
+    writeConfigFile(primary, toStore);
+    return { path: primary, isPortableFallback: false, encrypted };
+  }
+
+  const portable = getPortableConfigPath();
+  const candidates = [primary, portable];
   let lastError: unknown;
   for (const candidate of candidates) {
     try {
-      writeConfigFile(candidate, config);
-      return candidate;
+      writeConfigFile(candidate, toStore);
+      return { path: candidate, isPortableFallback: candidate === portable, encrypted };
     } catch (error: any) {
       lastError = error;
       if (error?.code === "EPERM" || error?.code === "EACCES") {
@@ -123,7 +189,7 @@ export function resolveAuthConfig(overrides?: { url?: string; token?: string; ra
   const saved = loadCliConfig();
   const rawUrl = overrides?.url || process.env.RIN_URL || saved.url;
   if (!rawUrl) {
-    throw new Error("Missing Rin site URL. Run `rin login --url <url>` or set RIN_URL.");
+    throw new Error("Missing Rin site URL. Run `rin login --web --url <url>` or set RIN_URL.");
   }
 
   return {

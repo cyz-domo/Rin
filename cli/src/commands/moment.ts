@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { createClientFromFlags, parseIdArg, printOutput } from "../lib/cli-helpers";
+import { createClientFromFlags, parseIdArg, printOutput, requireConfirmation } from "../lib/cli-helpers";
 import { logger } from "../lib/logger";
 import type { FetchLike } from "../lib/rin-client";
 
@@ -28,6 +28,7 @@ export async function runMomentCommand(args: string[], fetchImpl?: FetchLike) {
       page: { type: "string" },
       limit: { type: "string" },
       content: { type: "string", short: "c" },
+      yes: { type: "boolean", short: "y", default: false },
     },
     allowPositionals: true,
     strict: false,
@@ -81,6 +82,7 @@ export async function runMomentCommand(args: string[], fetchImpl?: FetchLike) {
 
     case "delete": {
       const id = parseIdArg(positionals[0], "moment id");
+      await requireConfirmation(`delete moment ${id}`, Boolean(values.yes));
       const res = await client.deleteMoment(id);
       printOutput({ success: true, id, message: res }, asJson, () => {
         logger.success(`Moment ${id} deleted.`);

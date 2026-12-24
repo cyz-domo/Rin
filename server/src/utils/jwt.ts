@@ -32,6 +32,9 @@ export function createJWT(secret: string | Uint8Array | KeyLike): JWTUtils {
             const jwt = new SignJWT(payload)
                 .setProtectedHeader({ alg })
                 .setIssuedAt();
+            if (!payload?.exp) {
+                jwt.setExpirationTime('30d');
+            }
             
             return jwt.sign(key);
         },

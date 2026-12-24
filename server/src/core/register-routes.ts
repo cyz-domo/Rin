@@ -10,6 +10,7 @@ import { MomentsService } from "../services/moments";
 import { RSSService } from "../services/rss";
 import { BlobService, StorageService } from "../services/storage";
 import { TagService } from "../services/tag";
+import { TokenService } from "../services/tokens";
 import { UserService } from "../services/user";
 import { SEOService } from "../services/seo";
 
@@ -28,6 +29,7 @@ export function registerRoutes(app: RinApp) {
   app.route("/moments", MomentsService());
   app.route("/user", UserService());
   app.route("/auth", PasswordAuthService());
+  app.route("/tokens", TokenService());
   app.route("/config", ConfigService());
   app.route("/", RSSService());
   app.route("/", SEOService());

@@ -38,6 +38,7 @@ export interface Variables {
     uid?: number;
     admin: boolean;
     username?: string;
+    tokenScopes?: string[];
     env: Env;
 }
 

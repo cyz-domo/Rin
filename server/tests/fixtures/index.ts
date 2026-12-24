@@ -152,6 +152,21 @@ export function createMockDB() {
             UNIQUE(key, type)
         );
 
+        -- API tokens table
+        CREATE TABLE IF NOT EXISTS api_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            uid INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            prefix TEXT NOT NULL,
+            scopes TEXT DEFAULT '["content:read","content:write","media:write"]' NOT NULL,
+            expires_at INTEGER,
+            last_used_at INTEGER,
+            revoked_at INTEGER,
+            created_at INTEGER DEFAULT (unixepoch()) NOT NULL,
+            FOREIGN KEY (uid) REFERENCES users(id) ON DELETE CASCADE
+        );
+
         CREATE INDEX IF NOT EXISTS idx_cache_type ON cache(type);
         CREATE INDEX IF NOT EXISTS idx_cache_key ON cache(key);
     `);

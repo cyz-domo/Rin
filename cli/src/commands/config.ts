@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { createClientFromFlags, printOutput } from "../lib/cli-helpers";
+import { createClientFromFlags, printOutput, requireConfirmation } from "../lib/cli-helpers";
 import { logger } from "../lib/logger";
 import type { FetchLike } from "../lib/rin-client";
 
@@ -12,6 +12,7 @@ export async function runConfigCommand(args: string[], fetchImpl?: FetchLike) {
       token: { type: "string" },
       "raw-url": { type: "boolean", default: false },
       json: { type: "boolean", default: false },
+      yes: { type: "boolean", short: "y", default: false },
     },
     allowPositionals: true,
     strict: false,
@@ -49,6 +50,7 @@ export async function runConfigCommand(args: string[], fetchImpl?: FetchLike) {
     else if (rawValue === "false") parsedValue = false;
     else if (/^-?\d+(\.\d+)?$/.test(rawValue)) parsedValue = Number(rawValue);
 
+    await requireConfirmation(`set ${type}.${key}`, Boolean(values.yes));
     const res = await client.updateConfig(type, { [key]: parsedValue });
     printOutput({ success: true, type, key, value: parsedValue, message: res }, asJson, () => {
       logger.success(`Updated ${type}.${key}`);
@@ -57,6 +59,7 @@ export async function runConfigCommand(args: string[], fetchImpl?: FetchLike) {
   }
 
   if (subcommand === "clear-cache") {
+    await requireConfirmation("clear server cache", Boolean(values.yes));
     const res = await client.clearCache();
     printOutput({ success: true, message: res }, asJson, () => {
       logger.success("Server cache cleared.");

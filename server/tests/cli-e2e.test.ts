@@ -12,7 +12,7 @@ import { FeedService, SearchService } from "../src/services/feed";
 import { FriendService } from "../src/services/friends";
 import { MomentsService } from "../src/services/moments";
 import { TagService } from "../src/services/tag";
-import { parseMarkdownWithFrontmatter } from "../../cli/src/lib/markdown";
+import { parseMarkdownWithFrontmatter, resolveMarkdownLocalImages } from "../../cli/src/lib/markdown";
 import type { FetchLike } from "../../cli/src/lib/rin-client";
 import { loadCliConfig, normalizeApiUrl } from "../../cli/src/lib/rin-config";
 import { runLoginCommand, runLogoutCommand, runWhoamiCommand } from "../../cli/src/commands/auth";
@@ -48,6 +48,7 @@ describe("Rin CLI blog & forum management", () => {
   beforeEach(async () => {
     tempDir = mkdtempSync(join(tmpdir(), "rin-cli-test-"));
     process.env.RIN_CONFIG_PATH = join(tempDir, "config.json");
+    process.env.RIN_DISABLE_DPAPI = "1";
 
     const ctx = await setupTestApp(createCompositeService, {
       ADMIN_USERNAME: "admin",
@@ -69,6 +70,7 @@ describe("Rin CLI blog & forum management", () => {
 
   afterEach(() => {
     console.log = originalLog;
+    delete process.env.RIN_DISABLE_DPAPI;
     if (originalConfigPath === undefined) {
       delete process.env.RIN_CONFIG_PATH;
     } else {
@@ -106,6 +108,32 @@ Content here.`);
     expect(parsed.draft).toBe(false);
     expect(parsed.listed).toBe(true);
     expect(parsed.content).toContain("# Body Heading");
+  });
+
+  it("blocks non-image files and outside-directory paths in markdown image auto-upload", async () => {
+    const postDir = join(tempDir, "posts");
+    const outsideImg = join(tempDir, "outside.png");
+    const insideImg = join(postDir, "inside.png");
+    const secretTxt = join(postDir, "secret.txt");
+    mkdtempSync(join(tempDir, "dummy"));
+    await Bun.write(outsideImg, "png");
+    await Bun.write(insideImg, "png");
+    await Bun.write(secretTxt, "secret");
+
+    await expect(
+      resolveMarkdownLocalImages("![secret](./secret.txt)", postDir, async () => "https://cdn/x.png"),
+    ).rejects.toThrow("Blocked non-image local file upload");
+
+    await expect(
+      resolveMarkdownLocalImages("![outside](../outside.png)", postDir, async () => "https://cdn/x.png"),
+    ).rejects.toThrow("Blocked local image outside markdown directory");
+
+    const allowed = await resolveMarkdownLocalImages(
+      "![inside](./inside.png)",
+      postDir,
+      async () => "https://cdn/inside.png",
+    );
+    expect(allowed).toBe("![inside](https://cdn/inside.png)");
   });
 
   it("supports end-to-end login, article publishing, moments, comments, friends, tags, and config", async () => {
@@ -181,7 +209,8 @@ Hello from Rin CLI!`,
     const comments = JSON.parse(logs.at(-1)!);
     expect(comments.length).toBe(1);
     expect(comments[0].content).toBe("Great post via CLI!");
-    await runCommentCommand(["delete", String(comments[0].id), "--json"], fetchImpl);
+    await expect(runCommentCommand(["delete", String(comments[0].id), "--json"], fetchImpl)).rejects.toThrow("--yes");
+    await runCommentCommand(["delete", String(comments[0].id), "--yes", "--json"], fetchImpl);
 
     // 6. Moments (forum / microblog)
     await runMomentCommand(["create", "--content", "First moment from CLI", "--json"], fetchImpl);
@@ -191,7 +220,7 @@ Hello from Rin CLI!`,
     const momentList = JSON.parse(logs.at(-1)!);
     expect(momentList.size).toBe(1);
     await runMomentCommand(["update", String(momentId), "--content", "Edited moment", "--json"], fetchImpl);
-    await runMomentCommand(["delete", String(momentId), "--json"], fetchImpl);
+    await runMomentCommand(["delete", String(momentId), "--yes", "--json"], fetchImpl);
 
     // 7. Friends
     await runFriendCommand(
@@ -229,15 +258,18 @@ Hello from Rin CLI!`,
       ],
       fetchImpl,
     );
-    await runFriendCommand(["delete", String(friendId), "--json"], fetchImpl);
+    await runFriendCommand(["delete", String(friendId), "--yes", "--json"], fetchImpl);
 
     // 8. Config & cache
-    await runConfigCommand(["set", "client", "comment.enabled", "true", "--json"], fetchImpl);
+    await expect(runConfigCommand(["set", "client", "comment.enabled", "true", "--json"], fetchImpl)).rejects.toThrow(
+      "--yes",
+    );
+    await runConfigCommand(["set", "client", "comment.enabled", "true", "--yes", "--json"], fetchImpl);
     await runConfigCommand(["get", "client", "--json"], fetchImpl);
-    await runConfigCommand(["clear-cache", "--json"], fetchImpl);
+    await runConfigCommand(["clear-cache", "--yes", "--json"], fetchImpl);
 
     // 9. Delete post & logout
-    await runPostCommand(["delete", String(postId), "--json"], fetchImpl);
+    await runPostCommand(["delete", String(postId), "--yes", "--json"], fetchImpl);
     await runLogoutCommand(["--json"]);
     expect(loadCliConfig()).toEqual({});
   });

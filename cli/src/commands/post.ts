@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { createClientFromFlags, parseIdArg, parseTagsFlag, printOutput } from "../lib/cli-helpers";
+import { createClientFromFlags, parseIdArg, parseTagsFlag, printOutput, requireConfirmation } from "../lib/cli-helpers";
 import { logger } from "../lib/logger";
 import { parseMarkdownWithFrontmatter, resolveMarkdownLocalImages } from "../lib/markdown";
 import type { FetchLike } from "../lib/rin-client";
@@ -46,6 +46,8 @@ export async function runPostCommand(args: string[], fetchImpl?: FetchLike) {
       unlisted: { type: "boolean" },
       top: { type: "string" },
       "created-at": { type: "string" },
+      "allow-outside-images": { type: "boolean", default: false },
+      yes: { type: "boolean", short: "y", default: false },
     },
     allowPositionals: true,
     strict: false,
@@ -122,6 +124,7 @@ export async function runPostCommand(args: string[], fetchImpl?: FetchLike) {
           content,
           dirname(values.file as string),
           async (imgPath) => (await client.uploadFile(imgPath)).url,
+          { allowOutsideImages: Boolean(values["allow-outside-images"]) },
         );
       }
 
@@ -184,6 +187,7 @@ export async function runPostCommand(args: string[], fetchImpl?: FetchLike) {
           content,
           dirname(values.file as string),
           async (imgPath) => (await client.uploadFile(imgPath)).url,
+          { allowOutsideImages: Boolean(values["allow-outside-images"]) },
         );
       }
 
@@ -220,6 +224,7 @@ export async function runPostCommand(args: string[], fetchImpl?: FetchLike) {
 
     case "delete": {
       const id = parseIdArg(positionals[0], "post id");
+      await requireConfirmation(`delete post ${id}`, Boolean(values.yes));
       const res = await client.deletePost(id);
       printOutput({ success: true, id, message: res }, asJson, () => {
         logger.success(`Post ${id} deleted.`);

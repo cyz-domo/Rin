@@ -680,6 +680,37 @@ class RSSAPI {
   }
 }
 
+export interface AgentTokenRecord {
+  id: number;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export class TokenAPI {
+  constructor(private http: HttpClient) {}
+
+  async list() {
+    return this.http.get<AgentTokenRecord[]>("/tokens");
+  }
+
+  async create(body: { name: string; scopes: string[]; expiresInDays: number | null }) {
+    return this.http.post<{ token: string; record: AgentTokenRecord }>("/tokens", body);
+  }
+
+  async revoke(id: number) {
+    return this.http.post<{ success: boolean }>(`/tokens/${id}/revoke`);
+  }
+
+  async remove(id: number) {
+    return this.http.delete<{ success: boolean }>(`/tokens/${id}`);
+  }
+}
+
 // ============================================================================
 // Main API Client Class
 // ============================================================================
@@ -698,6 +729,7 @@ export class ApiClient {
   storage: StorageAPI;
   search: SearchAPI;
   auth: AuthAPI;
+  tokens: TokenAPI;
   wp: WordPressAPI;
   rss: RSSAPI;
 
@@ -715,6 +747,7 @@ export class ApiClient {
     this.storage = new StorageAPI(this.http);
     this.search = new SearchAPI(this.http);
     this.auth = new AuthAPI(this.http);
+    this.tokens = new TokenAPI(this.http);
     this.wp = new WordPressAPI(this.http);
     this.rss = new RSSAPI(baseUrl);
   }

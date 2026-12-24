@@ -120,7 +120,37 @@ export const authMiddleware = createMiddleware<{
             return getCookie(c, 'token');
         });
 
-        if (token && jwt) {
+        if (token && token.startsWith("rin_pat_")) {
+            const { apiTokens, users } = await import("../db/schema");
+            const { hashApiToken } = await import("../services/tokens");
+            const tokenHash = await hashApiToken(token);
+            const pat = await profileAsync(c, "auth_pat_lookup", () => db.query.apiTokens.findFirst({
+                where: eq(apiTokens.tokenHash, tokenHash),
+            }));
+            const now = new Date();
+            if (pat && !pat.revokedAt && (!pat.expiresAt || pat.expiresAt > now)) {
+                const user = await profileAsync(c, "auth_pat_user", () => db.query.users.findFirst({
+                    where: eq(users.id, pat.uid),
+                }));
+                if (user) {
+                    let scopes: string[] = [];
+                    try {
+                        scopes = JSON.parse(pat.scopes);
+                    } catch {
+                        scopes = [];
+                    }
+                    c.set('uid', user.id);
+                    c.set('username', user.username);
+                    c.set('admin', user.permission === 1);
+                    c.set('tokenScopes', scopes);
+                    try {
+                        await db.update(apiTokens).set({ lastUsedAt: now }).where(eq(apiTokens.id, pat.id));
+                    } catch {
+                        // Best-effort lastUsedAt update
+                    }
+                }
+            }
+        } else if (token && jwt) {
             const profile = await profileAsync(c, "auth_verify", () => jwt.verify(token));
             if (profile) {
                 const { users } = await import("../db/schema");
@@ -136,6 +166,49 @@ export const authMiddleware = createMiddleware<{
             }
         }
     });
+
+    await next();
+});
+
+export function hasTokenScope(c: AppContext, requiredScope: string): boolean {
+    const scopes = c.get('tokenScopes');
+    if (!scopes) {
+        return true;
+    }
+    return scopes.includes("*") || scopes.includes(requiredScope);
+}
+
+export const tokenScopeMiddleware = createMiddleware<{
+    Bindings: Env;
+    Variables: Variables;
+}>(async (c, next) => {
+    const scopes = c.get('tokenScopes');
+    if (!scopes) {
+        await next();
+        return;
+    }
+
+    const path = new URL(c.req.url).pathname;
+    const method = c.req.method.toUpperCase();
+    const isWrite = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+
+    if (path.startsWith("/config")) {
+        const needed = isWrite || path === "/config/server" || path === "/config" ? "config:write" : "content:read";
+        if (!hasTokenScope(c, needed)) {
+            return c.text(`Insufficient token scope (${needed} required)`, 403);
+        }
+    } else if (path.startsWith("/storage") && isWrite) {
+        if (!hasTokenScope(c, "media:write") && !hasTokenScope(c, "content:write")) {
+            return c.text("Insufficient token scope (media:write required)", 403);
+        }
+    } else if (
+        isWrite &&
+        (path.startsWith("/feed") || path.startsWith("/moments") || path.startsWith("/comment") || path.startsWith("/friend"))
+    ) {
+        if (!hasTokenScope(c, "content:write")) {
+            return c.text("Insufficient token scope (content:write required)", 403);
+        }
+    }
 
     await next();
 });
