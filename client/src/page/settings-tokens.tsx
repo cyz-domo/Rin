@@ -3,13 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { AgentTokenRecord } from "../api/client";
 import { client } from "../app/runtime";
 import { Button } from "../components/button";
-
-const SCOPE_OPTIONS = [
-  { value: "content:read", label: "读取草稿/私密内容 (content:read)" },
-  { value: "content:write", label: "发布与管理文章/动态/评论/友链 (content:write)" },
-  { value: "media:write", label: "上传图片到图床 (media:write)" },
-  { value: "config:write", label: "修改站点配置与清理缓存 (config:write)" },
-];
+import { DEFAULT_READ_SCOPES, TokenScopeEditor } from "../components/token-scope-editor";
 
 const EXPIRY_OPTIONS = [
   { value: "7", label: "7 天" },
@@ -25,7 +19,7 @@ export function AgentTokensSettings() {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("Rin CLI");
   const [expiry, setExpiry] = useState("30");
-  const [scopes, setScopes] = useState<string[]>(["content:read", "content:write", "media:write"]);
+  const [scopes, setScopes] = useState<string[]>(DEFAULT_READ_SCOPES);
   const [createdToken, setCreatedToken] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -53,10 +47,6 @@ export function AgentTokensSettings() {
   useEffect(() => {
     void loadTokens();
   }, [loadTokens]);
-
-  function toggleScope(scope: string) {
-    setScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]));
-  }
 
   async function handleCreate() {
     if (!name.trim() || scopes.length === 0) return;
@@ -97,10 +87,6 @@ export function AgentTokensSettings() {
     setEditingScopes(item.scopes);
   }
 
-  function toggleEditScope(scope: string) {
-    setEditingScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]));
-  }
-
   async function saveEditScopes(id: number) {
     if (editingScopes.length === 0) return;
     setSavingEdit(true);
@@ -122,7 +108,7 @@ export function AgentTokensSettings() {
       <SettingsCardBody>
         <SettingsCardHeader
           title="CLI / Agent Token 管理"
-          description="为本地 CLI 或 AI 助手签发可随时吊销、可限制权限范围与有效期的专用 Token。"
+          description="参考 GitHub Fine-grained PAT 设计：默认仅授予只读权限，可按模块随时调整为 Read / Read & Write 并手动吊销。"
         />
 
         <div className="mt-4 flex flex-col gap-3 rounded-xl border border-black/10 p-4 dark:border-white/10">
@@ -145,21 +131,14 @@ export function AgentTokensSettings() {
                 </option>
               ))}
             </select>
-            <Button title={creating ? "签发中..." : "生成 Token"} onClick={handleCreate} disabled={creating || scopes.length === 0} />
+            <Button
+              title={creating ? "签发中..." : "生成 Token"}
+              onClick={handleCreate}
+              disabled={creating || scopes.length === 0}
+            />
           </div>
 
-          <div className="flex flex-wrap gap-3 text-xs t-secondary">
-            {SCOPE_OPTIONS.map((opt) => (
-              <label key={opt.value} className="flex cursor-pointer items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={scopes.includes(opt.value)}
-                  onChange={() => toggleScope(opt.value)}
-                />
-                <span>{opt.label}</span>
-              </label>
-            ))}
-          </div>
+          <TokenScopeEditor scopes={scopes} onChange={setScopes} />
 
           {createdToken && (
             <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs">
@@ -228,24 +207,15 @@ export function AgentTokensSettings() {
                     <Button secondary title="删除" onClick={() => handleDelete(item.id)} />
                   </div>
                   {editingId === item.id && (
-                    <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2 text-xs dark:border-white/10">
-                      <div className="flex flex-wrap gap-3 t-secondary">
-                        {SCOPE_OPTIONS.map((opt) => (
-                          <label key={opt.value} className="flex cursor-pointer items-center gap-1.5">
-                            <input
-                              type="checkbox"
-                              checked={editingScopes.includes(opt.value)}
-                              onChange={() => toggleEditScope(opt.value)}
-                            />
-                            <span>{opt.label}</span>
-                          </label>
-                        ))}
+                    <div className="mt-2 flex w-full flex-col gap-2 border-t border-black/10 pt-2 text-xs dark:border-white/10">
+                      <TokenScopeEditor scopes={editingScopes} onChange={setEditingScopes} />
+                      <div className="flex justify-end">
+                        <Button
+                          title={savingEdit ? "保存中..." : "保存权限"}
+                          onClick={() => saveEditScopes(item.id)}
+                          disabled={savingEdit || editingScopes.length === 0}
+                        />
                       </div>
-                      <Button
-                        title={savingEdit ? "保存中..." : "保存权限"}
-                        onClick={() => saveEditScopes(item.id)}
-                        disabled={savingEdit || editingScopes.length === 0}
-                      />
                     </div>
                   )}
                 </div>

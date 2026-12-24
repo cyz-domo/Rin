@@ -175,7 +175,19 @@ export function hasTokenScope(c: AppContext, requiredScope: string): boolean {
     if (!scopes) {
         return true;
     }
-    return scopes.includes("*") || scopes.includes(requiredScope);
+    if (scopes.includes("*") || scopes.includes(requiredScope)) {
+        return true;
+    }
+    if (requiredScope === "content:read" && scopes.includes("content:write")) {
+        return true;
+    }
+    if (requiredScope === "config:read" && scopes.includes("config:write")) {
+        return true;
+    }
+    if (requiredScope === "tokens:read" && scopes.includes("tokens:manage")) {
+        return true;
+    }
+    return false;
 }
 
 export const tokenScopeMiddleware = createMiddleware<{
@@ -188,18 +200,24 @@ export const tokenScopeMiddleware = createMiddleware<{
         return;
     }
 
-    const path = new URL(c.req.url).pathname;
+    const url = new URL(c.req.url);
+    const path = url.pathname;
     const method = c.req.method.toUpperCase();
     const isWrite = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
 
     if (path.startsWith("/config")) {
-        const needed = isWrite || path === "/config/server" || path === "/config" ? "config:write" : "content:read";
+        const needed = isWrite ? "config:write" : "config:read";
         if (!hasTokenScope(c, needed)) {
             return c.text(`Insufficient token scope (${needed} required)`, 403);
         }
     } else if (path.startsWith("/storage") && isWrite) {
-        if (!hasTokenScope(c, "media:write") && !hasTokenScope(c, "content:write")) {
+        if (!hasTokenScope(c, "media:write")) {
             return c.text("Insufficient token scope (media:write required)", 403);
+        }
+    } else if (path.startsWith("/feed") && !isWrite) {
+        const type = url.searchParams.get("type");
+        if ((type === "draft" || type === "unlisted") && !hasTokenScope(c, "content:read")) {
+            return c.text("Insufficient token scope (content:read required)", 403);
         }
     } else if (
         isWrite &&

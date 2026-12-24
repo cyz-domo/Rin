@@ -9,7 +9,9 @@ export const ALLOWED_TOKEN_SCOPES = new Set([
     "content:read",
     "content:write",
     "media:write",
+    "config:read",
     "config:write",
+    "tokens:read",
     "tokens:manage",
     "*",
 ]);
@@ -57,7 +59,8 @@ export function TokenService(): Hono<{ Bindings: Env; Variables: Variables }> {
         if (!uid) {
             return c.text("Unauthorized", 401);
         }
-        if (!admin || !hasTokenScope(c, "tokens:manage")) {
+        const needed = c.req.method.toUpperCase() === "GET" ? "tokens:read" : "tokens:manage";
+        if (!admin || !hasTokenScope(c, needed)) {
             return c.text("Permission denied", 403);
         }
         await next();

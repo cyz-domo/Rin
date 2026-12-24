@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet";
 import { useLocation } from "wouter";
 import { client } from "../app/runtime";
 import { Button } from "../components/button";
+import { DEFAULT_READ_SCOPES, TokenScopeEditor } from "../components/token-scope-editor";
 import { ProfileContext } from "../state/profile";
 
 function isAllowedLocalhostRedirect(raw: string | null): URL | null {
@@ -22,17 +23,13 @@ export function CliAuthPage() {
   const [, setLocation] = useLocation();
   const [name, setName] = useState("Rin CLI");
   const [expiresInDays, setExpiresInDays] = useState("30");
-  const [scopes, setScopes] = useState<string[]>(["content:read", "content:write", "media:write"]);
+  const [scopes, setScopes] = useState<string[]>(DEFAULT_READ_SCOPES);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const searchParams = useMemo(() => new URLSearchParams(window.location.search), []);
   const redirectUrl = useMemo(() => isAllowedLocalhostRedirect(searchParams.get("redirect")), [searchParams]);
   const state = searchParams.get("state") || "";
-
-  function toggleScope(scope: string) {
-    setScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]));
-  }
 
   async function handleAuthorize() {
     if (!redirectUrl || !state || !profile) return;
@@ -112,22 +109,8 @@ export function CliAuthPage() {
           </label>
 
           <div className="flex flex-col gap-1.5">
-            <span className="t-secondary">授权权限范围</span>
-            {[
-              { value: "content:read", label: "读取草稿/私密内容 (content:read)" },
-              { value: "content:write", label: "发布与管理文章/动态/评论/友链 (content:write)" },
-              { value: "media:write", label: "上传图片到图床 (media:write)" },
-              { value: "config:write", label: "修改站点配置与清理缓存 (config:write)" },
-            ].map((opt) => (
-              <label key={opt.value} className="flex cursor-pointer items-center gap-2 text-xs t-primary">
-                <input
-                  type="checkbox"
-                  checked={scopes.includes(opt.value)}
-                  onChange={() => toggleScope(opt.value)}
-                />
-                <span>{opt.label}</span>
-              </label>
-            ))}
+            <span className="t-secondary">授权权限范围（默认仅只读，可按需开启读写）</span>
+            <TokenScopeEditor scopes={scopes} onChange={setScopes} />
           </div>
 
           {error && <p className="text-xs text-red-500">{error}</p>}
