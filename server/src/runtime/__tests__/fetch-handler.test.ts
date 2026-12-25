@@ -56,4 +56,44 @@ describe("handleFetch", () => {
     expect(new URL(getAppFetch.mock.calls[0][0].url).pathname).toBe("/blob/images/test.txt");
     expect(getAppFetch.mock.calls[0][2]).toBe(executionContext);
   });
+
+  it("redirects trailing-slash meta routes like /sitemap.xml/ to canonical path", async () => {
+    const { handleFetch } = await import("../fetch-handler");
+    const response = await handleFetch(
+      new Request("http://localhost/sitemap.xml/"),
+      {} as unknown as Env,
+    );
+
+    expect(response.status).toBe(301);
+    expect(response.headers.get("Location")).toBe("http://localhost/sitemap.xml");
+    expect(getAppFetch).toHaveBeenCalledTimes(0);
+  });
+
+  it("routes / to /seo/index for crawlers and serves SPA for browsers", async () => {
+    getAppFetch.mockResolvedValue(new Response("seo-index", { status: 200 }));
+    const { handleFetch } = await import("../fetch-handler");
+    const assetFetch = mock(async () => new Response("spa-index", { status: 200 }));
+
+    const crawlerRes = await handleFetch(
+      new Request("http://localhost/", {
+        headers: { "user-agent": "Googlebot/2.1 (+http://www.google.com/bot.html)" },
+      }),
+      { ASSETS: { fetch: assetFetch } } as unknown as Env,
+    );
+
+    expect(await crawlerRes.text()).toBe("seo-index");
+    expect(getAppFetch).toHaveBeenCalledTimes(1);
+    expect(new URL(getAppFetch.mock.calls[0][0].url).pathname).toBe("/seo/index");
+    expect(assetFetch).toHaveBeenCalledTimes(0);
+
+    const browserRes = await handleFetch(
+      new Request("http://localhost/", {
+        headers: { "user-agent": "Mozilla/5.0" },
+      }),
+      { ASSETS: { fetch: assetFetch } } as unknown as Env,
+    );
+
+    expect(await browserRes.text()).toBe("spa-index");
+    expect(assetFetch).toHaveBeenCalledTimes(1);
+  });
 });

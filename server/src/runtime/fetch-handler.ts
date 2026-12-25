@@ -1,6 +1,7 @@
 import { getApp } from "./app-instance";
 
 const ROOT_FEED_PATTERN = /^\/(rss\.xml|atom\.xml|rss\.json|feed\.json|feed\.xml|robots\.txt|sitemap\.xml)$/;
+const TRAILING_SLASH_META_PATTERN = /^\/(rss\.xml|atom\.xml|rss\.json|feed\.json|feed\.xml|robots\.txt|sitemap\.xml)\/$/;
 const APP_PUBLIC_ROUTE_PATTERN = /^\/(favicon|favicon\.ico)(?:\/|$)/;
 // 由 Worker 直接处理的元数据路由（sitemap / robots），需在静态资源分支之前路由到 Hono 应用
 const APP_META_ROUTE_PATTERN = /^\/(sitemap\.xml|robots\.txt)$/;
@@ -91,8 +92,19 @@ export async function handleFetch(
   const url = new URL(request.url);
   const pathname = url.pathname;
 
+  if (TRAILING_SLASH_META_PATTERN.test(pathname)) {
+    const target = new URL(request.url);
+    target.pathname = pathname.slice(0, -1);
+    return Response.redirect(target.toString(), 301);
+  }
+
   if (isRootFeedRequest(pathname)) {
     return getApp().fetch(request, env, executionContext);
+  }
+
+  if (pathname === "/" && request.method === "GET" && isCrawler(request)) {
+    const indexRequest = new Request(new URL("/seo/index", url.origin), request);
+    return getApp().fetch(indexRequest, env, executionContext);
   }
 
   if (isPublicArticleRequest(pathname) && request.method === "GET" && isCrawler(request)) {
