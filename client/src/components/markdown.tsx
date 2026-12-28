@@ -24,6 +24,15 @@ import { useColorMode } from "../utils/darkModeUtils";
 import { parseImageUrlMetadata } from "../utils/image-upload";
 import { useImageLoadState } from "../utils/use-image-load-state";
 
+function extractNodeText(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(extractNodeText).join("");
+  if (isValidElement<{ children?: React.ReactNode }>(node)) {
+    return extractNodeText(node.props.children);
+  }
+  return "";
+}
+
 
 const countNewlinesBeforeNode = (text: string, offset: number) => {
   let newlinesBefore = 0;
@@ -295,10 +304,15 @@ export function Markdown({ content }: { content: string }) {
             </li>
           );
         },
-        a({ children, ...props }) {
+        a({ children, target, rel, ...props }) {
+          const safeRel = target === "_blank"
+            ? Array.from(new Set([...(rel ? rel.split(/\s+/) : []), "noopener", "noreferrer"])).join(" ")
+            : rel;
           return (
             <a
               className="break-words text-[#0686c8] hover:underline dark:text-[#2590f1] [overflow-wrap:anywhere]"
+              target={target}
+              rel={safeRel}
               {...props}
             >
               {children}
@@ -308,7 +322,7 @@ export function Markdown({ content }: { content: string }) {
         h1({ children, ...props }) {
           return (
             <h1
-              id={children?.toString()}
+              id={extractNodeText(children)}
               {...props}
               className={`${props.className || ""} mt-4 break-words text-3xl font-bold [overflow-wrap:anywhere]`.trim()}
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
@@ -320,7 +334,7 @@ export function Markdown({ content }: { content: string }) {
         h2({ children, ...props }) {
           return (
             <h2
-              id={children?.toString()}
+              id={extractNodeText(children)}
               {...props}
               className={`${props.className || ""} mt-4 break-words text-2xl font-bold [overflow-wrap:anywhere]`.trim()}
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
@@ -332,7 +346,7 @@ export function Markdown({ content }: { content: string }) {
         h3({ children, ...props }) {
           return (
             <h3
-              id={children?.toString()}
+              id={extractNodeText(children)}
               {...props}
               className={`${props.className || ""} mt-4 break-words text-xl font-bold [overflow-wrap:anywhere]`.trim()}
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
@@ -344,7 +358,7 @@ export function Markdown({ content }: { content: string }) {
         h4({ children, ...props }) {
           return (
             <h4
-              id={children?.toString()}
+              id={extractNodeText(children)}
               {...props}
               className={`${props.className || ""} mt-4 break-words text-lg font-bold [overflow-wrap:anywhere]`.trim()}
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
@@ -356,7 +370,7 @@ export function Markdown({ content }: { content: string }) {
         h5({ children, ...props }) {
           return (
             <h5
-              id={children?.toString()}
+              id={extractNodeText(children)}
               {...props}
               className={`${props.className || ""} mt-4 break-words text-base font-bold [overflow-wrap:anywhere]`.trim()}
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
@@ -368,7 +382,7 @@ export function Markdown({ content }: { content: string }) {
         h6({ children, ...props }) {
           return (
             <h6
-              id={children?.toString()}
+              id={extractNodeText(children)}
               {...props}
               className={`${props.className || ""} mt-4 break-words text-sm font-bold [overflow-wrap:anywhere]`.trim()}
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}

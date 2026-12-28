@@ -143,11 +143,16 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
           <meta property="og:type" content="article" />
           <meta property="og:url" content={document.URL} />
           <meta
-            name="og:description"
+            property="og:description"
             content={
-              feed.content.length > 200
-                ? feed.content.substring(0, 200)
-                : feed.content
+              (feed.ai_summary || "").trim() ||
+              feed.content
+                .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+                .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+                .replace(/[#*_`>\[\]]/g, "")
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 200)
             }
           />
           <meta name="author" content={feed.user.username} />
@@ -158,9 +163,14 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
           <meta
             name="description"
             content={
-              feed.content.length > 200
-                ? feed.content.substring(0, 200)
-                : feed.content
+              (feed.ai_summary || "").trim() ||
+              feed.content
+                .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+                .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+                .replace(/[#*_`>\[\]]/g, "")
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 200)
             }
           />
         </Helmet>
@@ -273,7 +283,20 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                       ) : null}
                     </div>
                     <p className="whitespace-pre-wrap text-sm leading-relaxed t-secondary [overflow-wrap:anywhere]">
-                      {hasAISummary ? feed.ai_summary : t(`ai_summary.message.${feed.ai_summary_status}`)}
+                      {hasAISummary
+                        ? (feed.ai_summary || "").split(/(`[^`]+`)/g).map((part, idx) =>
+                            part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
+                              <code
+                                key={idx}
+                                className="mx-0.5 rounded bg-black/5 px-1 py-0.5 font-mono text-xs text-purple-700 dark:bg-white/10 dark:text-purple-200"
+                              >
+                                {part.slice(1, -1)}
+                              </code>
+                            ) : (
+                              part
+                            ),
+                          )
+                        : t(`ai_summary.message.${feed.ai_summary_status}`)}
                     </p>
                     {feed.ai_summary_status === "failed" && feed.ai_summary_error ? (
                       <p className="mt-2 whitespace-pre-wrap text-xs text-rose-600 dark:text-rose-300 [overflow-wrap:anywhere]">

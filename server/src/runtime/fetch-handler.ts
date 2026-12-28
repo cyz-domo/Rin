@@ -38,7 +38,7 @@ function isPublicArticleRequest(pathname: string) {
 
 function isCrawler(request: Request) {
   const agent = request.headers.get("user-agent") || "";
-  return /Googlebot|bingbot|BingPreview|msnbot|Baiduspider|YandexBot|DuckDuckBot|facebookexternalhit|Twitterbot|LinkedInBot/i.test(agent);
+  return /Googlebot|Google-InspectionTool|GoogleOther|Storebot-Google|bingbot|BingPreview|msnbot|Baiduspider|YandexBot|DuckDuckBot|Applebot|facebookexternalhit|Twitterbot|LinkedInBot/i.test(agent);
 }
 
 function isNoIndexRoute(pathname: string) {
