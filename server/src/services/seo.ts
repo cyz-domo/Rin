@@ -21,6 +21,14 @@ async function renderArticle(markdown: string) {
   return String(file);
 }
 
+function stripMarkdownForMeta(content: string | null | undefined) {
+  return (content || "").replace(/[#*_`>\[\]!]/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/!\[\]/g, "").replace(/\s+/g, " ").trim();
+}
+
+function resolveArticleTitle(title: string | null | undefined, plainContent: string) {
+  return (title || "").trim() || plainContent.slice(0, 60) || "Untitled article";
+}
+
 function jsonLd(value: Record<string, unknown>) {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
@@ -50,7 +58,7 @@ export function SEOService(): Hono {
     const origin = new URL(c.req.url).origin;
     const entries = await db.query.feeds.findMany({
       where: and(eq(feeds.draft, 0), eq(feeds.listed, 1)),
-      columns: { id: true, title: true, updatedAt: true, createdAt: true },
+      columns: { id: true, title: true, content: true, updatedAt: true, createdAt: true },
       orderBy: [desc(feeds.updatedAt), desc(feeds.createdAt)],
       limit: 100,
     });
@@ -58,11 +66,15 @@ export function SEOService(): Hono {
       .map((feed) => {
         const modified = feed.updatedAt || feed.createdAt;
         const dateStr = modified ? ` <time datetime="${new Date(modified).toISOString()}">${new Date(modified).toLocaleDateString("zh-CN")}</time>` : "";
-        return `<li><a href="${escapeHtml(`${origin}/feed/${feed.id}`)}">${escapeHtml(feed.title || "Untitled article")}</a>${dateStr}</li>`;
+        const title = resolveArticleTitle(feed.title, stripMarkdownForMeta(feed.content));
+        return `<li><a href="${escapeHtml(`${origin}/feed/${feed.id}`)}">${escapeHtml(title)}</a>${dateStr}</li>`;
       })
       .join("");
     const canonical = `${origin}/`;
-    const body = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>首页</title><meta name="robots" content="index,follow"><meta name="google-site-verification" content="${GOOGLE_SITE_VERIFICATION}"><link rel="canonical" href="${escapeHtml(canonical)}"><link rel="alternate" type="application/rss+xml" href="${escapeHtml(`${origin}/rss.xml`)}"><link rel="alternate" type="application/atom+xml" href="${escapeHtml(`${origin}/atom.xml`)}"></head><body><header><nav><a href="${escapeHtml(canonical)}">首页</a> <a href="${escapeHtml(`${origin}/timeline`)}">归档</a> <a href="${escapeHtml(`${origin}/moments`)}">动态</a> <a href="${escapeHtml(`${origin}/hashtags`)}">标签</a></nav></header><main><ul>${listItems}</ul></main></body></html>`;
+    const envVars = c.env as unknown as Record<string, string | undefined>;
+    const siteName = (envVars.NAME || envVars.RSS_TITLE || "Rin").trim() || "Rin";
+    const siteDescription = (envVars.DESCRIPTION || envVars.RSS_DESCRIPTION || `${siteName} 文章列表与技术笔记`).trim();
+    const body = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(siteName)}</title><meta name="description" content="${escapeHtml(siteDescription)}"><meta name="robots" content="index,follow"><meta name="google-site-verification" content="${GOOGLE_SITE_VERIFICATION}"><link rel="canonical" href="${escapeHtml(canonical)}"><link rel="alternate" type="application/rss+xml" href="${escapeHtml(`${origin}/rss.xml`)}"><link rel="alternate" type="application/atom+xml" href="${escapeHtml(`${origin}/atom.xml`)}"></head><body><header><nav><a href="${escapeHtml(canonical)}">首页</a> <a href="${escapeHtml(`${origin}/timeline`)}">归档</a> <a href="${escapeHtml(`${origin}/moments`)}">动态</a> <a href="${escapeHtml(`${origin}/hashtags`)}">标签</a></nav></header><main><ul>${listItems}</ul></main></body></html>`;
     return c.body(body, 200, { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "private, no-store", "Vary": "User-Agent" });
   });
   app.get("/seo/article/:id", async (c: AppContext) => {
@@ -79,8 +91,8 @@ export function SEOService(): Hono {
     const canonical = `${origin}/feed/${feed.id}`;
     const trimmedSummary = (feed.summary || "").trim();
     const trimmedAiSummary = (feed.ai_summary || "").trim();
-    const fallback = (feed.content || "").replace(/[#*_`>\[\]!]/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/!\[\]/g, "").replace(/\s+/g, " ").trim();
-    const title = (feed.title || "").trim() || fallback.slice(0, 60) || "Untitled article";
+    const fallback = stripMarkdownForMeta(feed.content);
+    const title = resolveArticleTitle(feed.title, fallback);
     const description = (trimmedSummary || trimmedAiSummary || fallback).slice(0, 160);
     const modified = feed.updatedAt || feed.createdAt;
     const content = await renderArticle(feed.content || "");

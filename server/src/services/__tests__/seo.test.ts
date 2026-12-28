@@ -51,9 +51,12 @@ describe("SEOService", () => {
     expect(res.headers.get("Vary")).toBe("User-Agent");
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const html = await res.text();
+    expect(html).toContain('<meta name="description"');
     expect(html).toContain('<link rel="canonical" href="https://example.com/">');
     expect(html).toContain('href="https://example.com/feed/1"');
     expect(html).toContain("Published Post");
+    expect(html).toContain("Welcome to Rin blog site");
+    expect(html).not.toContain("Untitled article");
     expect(html).not.toContain("Draft Post");
   });
 
