@@ -136,6 +136,7 @@ export async function handleFetch(
     const response = withNoIndex(indexResponse, pathname);
     if (pathname === "/" || isPublicArticleRequest(pathname)) {
       const headers = new Headers(response.headers);
+      headers.set("Cache-Control", "private, no-store");
       headers.append("Vary", "User-Agent");
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }

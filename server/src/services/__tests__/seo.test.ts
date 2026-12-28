@@ -49,6 +49,7 @@ describe("SEOService", () => {
     const res = await app.request("https://example.com/seo/index", {}, env);
     expect(res.status).toBe(200);
     expect(res.headers.get("Vary")).toBe("User-Agent");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const html = await res.text();
     expect(html).toContain('<link rel="canonical" href="https://example.com/">');
     expect(html).toContain('href="https://example.com/feed/1"');
@@ -60,6 +61,7 @@ describe("SEOService", () => {
     const res = await app.request("https://example.com/seo/article/1", {}, env);
     expect(res.status).toBe(200);
     expect(res.headers.get("Vary")).toBe("User-Agent");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const html = await res.text();
     expect(html).toContain('<link rel="canonical" href="https://example.com/feed/1">');
     expect(html).toContain('href="https://example.com/"');
