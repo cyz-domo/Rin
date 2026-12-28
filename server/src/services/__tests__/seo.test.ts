@@ -20,7 +20,8 @@ describe("SEOService", () => {
       INSERT INTO users (id, username, avatar, openid) VALUES (1, 'testuser', 'avatar.png', 'gh_test');
       INSERT INTO feeds (id, title, content, summary, uid, draft, listed, created_at, updated_at) VALUES
         (1, 'Published Post', '# Heading\n\nBody text', 'Summary 1', 1, 0, 1, 1700000000, 1700000100),
-        (2, 'Draft Post', 'Draft body', 'Draft summary', 1, 1, 1, 1700000200, 1700000200);
+        (2, 'Draft Post', 'Draft body', 'Draft summary', 1, 1, 1, 1700000200, 1700000200),
+        (3, '', 'Welcome to Rin blog site', '', 1, 0, 1, 1700000300, 1700000300);
     `);
   });
 
@@ -47,6 +48,7 @@ describe("SEOService", () => {
   it("renders crawler index HTML with links to published articles", async () => {
     const res = await app.request("https://example.com/seo/index", {}, env);
     expect(res.status).toBe(200);
+    expect(res.headers.get("Vary")).toBe("User-Agent");
     const html = await res.text();
     expect(html).toContain('<link rel="canonical" href="https://example.com/">');
     expect(html).toContain('href="https://example.com/feed/1"');
@@ -57,10 +59,19 @@ describe("SEOService", () => {
   it("renders crawler article HTML with internal navigation links", async () => {
     const res = await app.request("https://example.com/seo/article/1", {}, env);
     expect(res.status).toBe(200);
+    expect(res.headers.get("Vary")).toBe("User-Agent");
     const html = await res.text();
     expect(html).toContain('<link rel="canonical" href="https://example.com/feed/1">');
     expect(html).toContain('href="https://example.com/"');
     expect(html).toContain('href="https://example.com/timeline"');
     expect(html).toContain("<h1>Heading</h1>");
+  });
+
+  it("falls back to content text instead of Untitled article when title is empty", async () => {
+    const res = await app.request("https://example.com/seo/article/3", {}, env);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("<title>Welcome to Rin blog site</title>");
+    expect(html).not.toContain("Untitled article");
   });
 });

@@ -133,7 +133,13 @@ export async function handleFetch(
 
   const indexResponse = await serveSpaEntry(request, env);
   if (indexResponse) {
-    return withNoIndex(indexResponse, pathname);
+    const response = withNoIndex(indexResponse, pathname);
+    if (pathname === "/" || isPublicArticleRequest(pathname)) {
+      const headers = new Headers(response.headers);
+      headers.append("Vary", "User-Agent");
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    }
+    return response;
   }
 
   return new Response("Hi", { status: 200 });
