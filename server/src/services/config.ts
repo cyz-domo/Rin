@@ -234,13 +234,21 @@ export function ConfigService(): Hono {
         const profile = <T>(name: string, task: () => Promise<T>) => profileAsync(c, name, task);
         const config = await profileAsync(c, 'bootstrap_client_config', () => buildClientConfigResponse(clientConfig, serverConfig, env, profile));
         const script = await profileAsync(c, 'bootstrap_script', () => Promise.resolve(serializeBootstrapScript(config)));
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script));
+        const etag = `"${Array.from(new Uint8Array(digest)).slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('')}"`;
+        const headers = {
+            'content-type': 'application/javascript; charset=utf-8',
+            'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400',
+            'etag': etag,
+        };
+
+        if (c.req.header('if-none-match') === etag) {
+            return new Response(null, { status: 304, headers });
+        }
 
         return new Response(script, {
             status: 200,
-            headers: {
-                'content-type': 'application/javascript; charset=utf-8',
-                'cache-control': 'public, max-age=0, must-revalidate',
-            },
+            headers,
         });
     });
 

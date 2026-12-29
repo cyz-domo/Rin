@@ -11,7 +11,6 @@ import { client } from "../app/runtime";
 import {Cache} from '../utils/cache';
 import {useSiteConfig} from "../hooks/useSiteConfig";
 import {siteName} from "../utils/constants";
-import mermaid from 'mermaid';
 import { MarkdownEditor } from '../components/markdown_editor';
 
 async function publish({
@@ -203,23 +202,33 @@ export function WritingPage({ id }: { id?: number }) {
   }, []);
   const debouncedUpdate = useCallback(
     _.debounce(() => {
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: "default",
-      });
-      mermaid.run({
-        suppressErrors: true,
-        nodes: document.querySelectorAll("pre.mermaid_default")
-      }).then(()=>{
-        mermaid.initialize({
-          startOnLoad: false,
-          theme: "dark",
-        });
-        mermaid.run({
-          suppressErrors: true,
-          nodes: document.querySelectorAll("pre.mermaid_dark")
-        });
-      })
+      const lightNodes = document.querySelectorAll<HTMLElement>("pre.mermaid_default");
+      const darkNodes = document.querySelectorAll<HTMLElement>("pre.mermaid_dark");
+      if (lightNodes.length === 0 && darkNodes.length === 0) return;
+
+      (async () => {
+        const { default: mermaid } = await import("mermaid");
+        if (lightNodes.length > 0) {
+          mermaid.initialize({
+            startOnLoad: false,
+            theme: "default",
+          });
+          await mermaid.run({
+            suppressErrors: true,
+            nodes: lightNodes,
+          });
+        }
+        if (darkNodes.length > 0) {
+          mermaid.initialize({
+            startOnLoad: false,
+            theme: "dark",
+          });
+          await mermaid.run({
+            suppressErrors: true,
+            nodes: darkNodes,
+          });
+        }
+      })().catch(() => {});
     }, 100),
     []
   );

@@ -16,11 +16,47 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: '../dist/client',
       emptyOutDir: true,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('monaco-editor') || id.includes('@monaco-editor')) {
+              return 'monaco-vendor';
+            }
+            if (id.includes('react-syntax-highlighter') || id.includes('refractor') || id.includes('prismjs')) {
+              return 'syntax-highlighter';
+            }
+            if (
+              id.includes('react-markdown') ||
+              id.includes('remark-') ||
+              id.includes('rehype-') ||
+              id.includes('unified') ||
+              id.includes('micromark') ||
+              id.includes('mdast-') ||
+              id.includes('hast-') ||
+              id.includes('katex')
+            ) {
+              return 'markdown-vendor';
+            }
+            if (
+              id.includes('i18next') ||
+              id.includes('react-i18next')
+            ) {
+              return 'i18n-vendor';
+            }
+            if (
+              /node_modules[\\/](react|react-dom|scheduler|wouter)[\\/]/.test(id)
+            ) {
+              return 'react-vendor';
+            }
+          },
+        },
+      },
     },
     plugins: [
       react(),
-      // Only open visualizer in build mode
-      visualizer({ open: !isDev })
+      // Only open visualizer in interactive build mode
+      visualizer({ open: !isDev && !process.env.CI && !process.env.RIN_NO_OPEN_VISUALIZER })
     ],
     server: {
       proxy: {

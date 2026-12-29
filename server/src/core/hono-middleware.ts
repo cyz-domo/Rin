@@ -231,6 +231,52 @@ export const tokenScopeMiddleware = createMiddleware<{
     await next();
 });
 
+function isPublicCacheableApiRequest(path: string, feedType: string | undefined): boolean {
+    if (path === "/feed") {
+        return (feedType || "normal") === "normal";
+    }
+    return (
+        path.startsWith("/feed/") ||
+        path === "/tag" ||
+        path.startsWith("/tag/") ||
+        path === "/friend" ||
+        path === "/moments" ||
+        path === "/homepage" ||
+        path === "/config/client" ||
+        path.startsWith("/search/")
+    );
+}
+
+// Default Cache-Control policy for API responses (respects explicit route headers)
+export const publicApiCacheMiddleware = createMiddleware<{
+    Bindings: Env;
+    Variables: Variables;
+}>(async (c, next) => {
+    await next();
+
+    if (c.res.headers.has("cache-control")) {
+        return;
+    }
+
+    const isAuthenticated = Boolean(c.req.header("authorization") || getCookie(c, "token"));
+    if (c.req.method !== "GET" || c.res.status !== 200) {
+        c.res.headers.set("Cache-Control", "no-store");
+        return;
+    }
+
+    if (isAuthenticated) {
+        c.res.headers.set("Cache-Control", "private, no-store");
+        return;
+    }
+
+    if (isPublicCacheableApiRequest(c.req.path, c.req.query("type"))) {
+        c.res.headers.set("Cache-Control", "public, max-age=30, s-maxage=120, stale-while-revalidate=600");
+        return;
+    }
+
+    c.res.headers.set("Cache-Control", "private, no-store");
+});
+
 // Helper to set JWT cookie
 export function setJWTCookie(c: AppContext, token: string) {
     setCookie(c, 'token', token, {

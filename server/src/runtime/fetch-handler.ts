@@ -59,7 +59,20 @@ async function tryServeAsset(request: Request, env: Env) {
 
   try {
     const asset = await env.ASSETS.fetch(request);
-    if (asset.status === 200 || (asset.status >= 300 && asset.status < 400)) {
+    if (asset.status === 200) {
+      const pathname = new URL(request.url).pathname;
+      if (pathname.startsWith("/assets/")) {
+        const headers = new Headers(asset.headers);
+        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        return new Response(asset.body, {
+          status: asset.status,
+          statusText: asset.statusText,
+          headers,
+        });
+      }
+      return asset;
+    }
+    if (asset.status >= 300 && asset.status < 400) {
       return asset;
     }
   } catch {}
