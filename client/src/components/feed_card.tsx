@@ -48,9 +48,11 @@ function FeedCardImage({ src, variant }: { src: string; variant: FeedCardVariant
                 </div>
             ) : null}
             <img
+                key={cleanSrc}
                 ref={imageRef}
                 src={cleanSrc}
                 alt=""
+                decoding="async"
                 width={width}
                 height={height}
                 onLoad={onLoad}

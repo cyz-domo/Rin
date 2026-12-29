@@ -8,6 +8,7 @@ import { ProfileContext } from "../state/profile"
 
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { siteName } from "../utils/constants"
+import { parseImageUrlMetadata } from "../utils/image-upload"
 import { tryInt } from "../utils/int"
 import { useTranslation } from "react-i18next";
 
@@ -21,6 +22,22 @@ type FeedType = 'draft' | 'unlisted' | 'normal'
 
 type FeedsMap = {
     [key in FeedType]: FeedsData
+}
+
+const feedPageCache = new Map<string, FeedsData>()
+const prefetchedCoverUrls = new Set<string>()
+
+function preloadCoverImages(items: any[]) {
+    if (!Array.isArray(items)) return
+    for (const item of items) {
+        if (!item?.avatar) continue
+        const { src } = parseImageUrlMetadata(item.avatar)
+        if (!src || prefetchedCoverUrls.has(src)) continue
+        prefetchedCoverUrls.add(src)
+        const img = new Image()
+        img.decoding = "async"
+        img.src = src
+    }
 }
 
 export function FeedsPage() {
@@ -41,18 +58,54 @@ export function FeedsPage() {
     const currentFeeds = feeds[listState] ?? { size: 0, data: [], hasNext: false };
     const currentFeedData = Array.isArray(currentFeeds.data) ? currentFeeds.data : [];
     const ref = useRef("")
+    function prefetchNextPage(type: FeedType, currentPage: number, hasNext: boolean) {
+        if (type !== 'normal' || !hasNext) return
+        const nextPage = currentPage + 1
+        const nextKey = `${type}:${nextPage}:${limit}`
+        const cachedNext = feedPageCache.get(nextKey)
+        if (cachedNext) {
+            preloadCoverImages(cachedNext.data)
+            return
+        }
+        client.feed.list({
+            page: nextPage,
+            limit: limit,
+            type: type
+        }).then(({ data }) => {
+            if (data) {
+                feedPageCache.set(nextKey, data)
+                preloadCoverImages(data.data)
+            }
+        }).catch(() => {})
+    }
     function fetchFeeds(type: FeedType) {
+        const cacheKey = `${type}:${page}:${limit}`
+        if (type === 'normal') {
+            const cached = feedPageCache.get(cacheKey)
+            if (cached) {
+                setFeeds((prev) => ({ ...prev, [type]: cached }))
+                setStatus('idle')
+                preloadCoverImages(cached.data)
+                prefetchNextPage(type, page, cached.hasNext)
+                return
+            }
+        }
         client.feed.list({
             page: page,
             limit: limit,
             type: type
         }).then(({ data }) => {
             if (data) {
-                setFeeds({
-                    ...feeds,
+                if (type === 'normal') {
+                    feedPageCache.set(cacheKey, data)
+                }
+                setFeeds((prev) => ({
+                    ...prev,
                     [type]: data
-                })
+                }))
                 setStatus('idle')
+                preloadCoverImages(data.data)
+                prefetchNextPage(type, page, data.hasNext)
             }
         })
     }
