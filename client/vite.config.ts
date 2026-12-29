@@ -20,24 +20,6 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return;
-            if (id.includes('monaco-editor') || id.includes('@monaco-editor')) {
-              return 'monaco-vendor';
-            }
-            if (id.includes('react-syntax-highlighter') || id.includes('refractor') || id.includes('prismjs')) {
-              return 'syntax-highlighter';
-            }
-            if (
-              id.includes('react-markdown') ||
-              id.includes('remark-') ||
-              id.includes('rehype-') ||
-              id.includes('unified') ||
-              id.includes('micromark') ||
-              id.includes('mdast-') ||
-              id.includes('hast-') ||
-              id.includes('katex')
-            ) {
-              return 'markdown-vendor';
-            }
             if (
               id.includes('i18next') ||
               id.includes('react-i18next')

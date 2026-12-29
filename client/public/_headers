@@ -1,2 +1,8 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+/locales/*
+  Cache-Control: public, max-age=3600, s-maxage=86400
+
+/cantarell_*
+  Cache-Control: public, max-age=31536000, immutable
