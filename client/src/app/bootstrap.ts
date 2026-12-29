@@ -18,10 +18,19 @@ export function bootstrapApp() {
     .use(LanguageDetector)
     .use(initReactI18next)
     .init({
+      supportedLngs: ["en", "ja", "zh-CN", "zh-TW"],
+      load: "currentOnly",
       backend: {
         loadPath: "/locales/{{lng}}/{{ns}}.json",
       },
-      fallbackLng: "en",
+      fallbackLng: (code) => {
+        if (!code || code === "en") return ["en"];
+        if (code.startsWith("zh")) {
+          return /TW|HK|MO|Hant/i.test(code) ? ["zh-TW"] : ["zh-CN"];
+        }
+        if (code.startsWith("ja")) return ["ja"];
+        return ["en"];
+      },
       interpolation: {
         escapeValue: false,
       },
